@@ -9,7 +9,7 @@ namespace { constexpr float ML = 42, MR = 1630, CW = 58; const juce::uint32 TXT 
     juce::String two(int n) { return juce::String(n).paddedLeft('0', 2); } }
 DtShared::DtShared() { face = juce::Typeface::createSystemTypefaceFor(BinaryData::ShareTechMonoRegular_ttf, BinaryData::ShareTechMonoRegular_ttfSize); }
 
-Face::Face(DtProcessor &p) : pr(p) { setWantsKeyboardFocus(true); setTitle("DICHT"); startTimerHz(30); }
+Face::Face(DtProcessor &p) : pr(p) { setWantsKeyboardFocus(true); setTitle("DICHT"); setOpaque(true); startTimerHz(30); }
 
 /* ---------------------------------------------------------------- the pen */
 float Face::T(const juce::String &t, float x, float y, O o)
@@ -62,15 +62,30 @@ void Face::box(R r, const juce::String &t, std::function<void(const juce::MouseE
 }
 
 /* ---------------------------------------------------------------- the picture */
+/* While the window is being resized the last picture is only stretched; it is drawn anew once the hand rests. */
+void Face::resized() { if (seen) movedAt = now(); }
 void Face::paint(juce::Graphics &gr)
 {
-    const float s = scale(); const float phys = s * gr.getInternalContext().getPhysicalPixelScaleFactor(); const int bw = juce::jmax(1, juce::roundToInt((float)W * phys)), bh = juce::jmax(1, juce::roundToInt((float)H * phys));
-    if (!back.isValid() || back.getWidth() != bw || back.getHeight() != bh) {
-        back = juce::Image(juce::Image::RGB, bw, bh, false, juce::SoftwareImageType()); juce::Image::BitmapData d(back, juce::Image::BitmapData::writeOnly); juce::Random rn(5);
-        for (int y = 0; y < bh; ++y) for (int x = 0; x < bw; ++x) { const float X = (float)x / phys, Y = (float)y / phys, a = (X - 1150) / 900, b = (Y - 110) / 330; const float e = std::exp(-(a * a + b * b)); const auto v = (juce::uint8)juce::jlimit(0.0f, 255.0f, 8.0f + e * 8.0f + (rn.nextFloat() - .5f) * 3.2f + .5f); auto *q = d.getPixelPointer(x, y); q[0] = q[1] = q[2] = v; }
-        juce::Graphics bg(back); for (int i = 0; i < 26; ++i) { bg.setColour(juce::Colour(0xffbebebe).withAlpha(.05f + .1f * rn.nextFloat())); const float q = (.4f + .5f * rn.nextFloat()) * phys; bg.fillEllipse(rn.nextFloat() * (float)bw, rn.nextFloat() * (float)bh, q * 2, q * 2); }
+    if (movedAt != 0) {
+        if (!still.isValid()) {   /* the picture to stretch: once per movement */
+            const float s = juce::jlimit(.6f, 1.25f, scale() * gr.getInternalContext().getPhysicalPixelScaleFactor()); juce::Image im(juce::Image::RGB, juce::roundToInt((float)W * s), juce::roundToInt((float)H * s), false, juce::SoftwareImageType());
+            { juce::Graphics q(im); q.addTransform(juce::AffineTransform::scale(s)); ground(q, s); draw(q); } still = juce::NativeImageType().convert(im);
+        }
+        gr.setImageResamplingQuality(juce::Graphics::lowResamplingQuality); gr.fillAll(C(0xff080808)); gr.drawImage(still, getLocalBounds().toFloat()); return;
     }
-    gr.drawImage(back, getLocalBounds().toFloat()); gr.addTransform(juce::AffineTransform::scale(s)); g = &gr; zs.clear(); marks.clear(); scene(); g = nullptr;
+    const float s = scale(), phys = s * gr.getInternalContext().getPhysicalPixelScaleFactor(); gr.fillAll(C(0xff080808)); gr.addTransform(juce::AffineTransform::scale(s)); ground(gr, phys); draw(gr); seen = true;
+}
+void Face::draw(juce::Graphics &gr) { ++drawn; g = &gr; zs.clear(); marks.clear(); scene(); g = nullptr; }
+void Face::ground(juce::Graphics &gr, float phys)
+{
+    const int bw = juce::jmax(1, juce::roundToInt((float)W * phys)), bh = juce::jmax(1, juce::roundToInt((float)H * phys));
+    if (!back.isValid() || back.getWidth() != bw || back.getHeight() != bh) {
+        juce::Image im(juce::Image::RGB, bw, bh, false, juce::SoftwareImageType()); juce::Random rn(5); std::vector<float> ex((size_t)bw); for (int x = 0; x < bw; ++x) { const float a = ((float)x / phys - 1150) / 900; ex[(size_t)x] = 8.0f * std::exp(-a * a); }
+        { juce::Image::BitmapData d(im, juce::Image::BitmapData::writeOnly); for (int y = 0; y < bh; ++y) { const float b = ((float)y / phys - 110) / 330, ey = std::exp(-b * b); auto *q = d.getLinePointer(y); for (int x = 0; x < bw; ++x, q += d.pixelStride) q[0] = q[1] = q[2] = (juce::uint8)(8.0f + ex[(size_t)x] * ey + (rn.nextFloat() - .5f) * 3.2f + .5f); } }
+        { juce::Graphics bg(im); for (int i = 0; i < 26; ++i) { bg.setColour(juce::Colour(0xffbebebe).withAlpha(.05f + .1f * rn.nextFloat())); const float q = (.4f + .5f * rn.nextFloat()) * phys, x = rn.nextFloat() * (float)bw, y = rn.nextFloat() * (float)bh; bg.fillEllipse(x, y, q * 2, q * 2); } }
+        back = juce::NativeImageType().convert(im);
+    }
+    gr.drawImage(back, R(0, 0, (float)W, (float)H));
 }
 void Face::scene()
 {
@@ -326,6 +341,7 @@ void Face::helpMenu()
 /* draws only when something moved */
 void Face::timerCallback()
 {
+    if (movedAt != 0) { if (now() - movedAt < 140) return; movedAt = 0; still = {}; winsize::remember((double)scale()); repaint(); }
     juce::uint32 h = 2166136261u; auto mix = [&h](int x) { h = (h ^ (juce::uint32)x) * 16777619u; }; const bool pl = pr.playing(); mix(pl); mix(pl ? (int)std::floor(pr.posNow.load()) : (int)(pr.posNow.load() / 16)); mix(pr.changes.load()); mix(pr.shownPattern()); mix(pr.sel.load()); mix(pr.uiView.load()); mix(pr.page.load()); mix(pr.songMode.load()); mix(pr.rec.load()); mix((int)(pr.bpm() * 10)); mix((int)(pr.exportProgress.load() * 100)); mix(pr.canUndo() * 2 + pr.canRedo()); mix(note.isNotEmpty() && juce::Time::getMillisecondCounter() < noteTill); mix((int)(pr.cpu.load() * 50));
     for (int p = 0; p < NP; ++p) mix((int)(pr.value(p) * 4000)); if (view() == 3) { for (auto &m : pr.engine.meter) { const float v = m.load(); mix(v < 1e-4f ? 0 : (int)(20 * std::log10(v))); } mix((int)(pr.engine.peak.load() * 200)); }
     if (h != lastSum) { lastSum = h; repaint(); }
@@ -346,5 +362,5 @@ DtEditor::DtEditor(DtProcessor &p) : AudioProcessorEditor(p), proc(p), face(p)
     tips.setFinder([this](juce::Component &c, juce::Point<int> q) -> swtd::Found { if (&c == &face) return face.under(q); return {}; }); swtd::fitToScreen(*this);
 }
 DtEditor::~DtEditor() { winsize::remember((double)proc.uiScale.load()); }
-void DtEditor::resized() { face.setBounds(getLocalBounds()); if (!sized) return; const float s = (float)getWidth() / (float)Face::W; proc.uiScale = s; proc.uiScaleSet = true; winsize::remember((double)s); }
+void DtEditor::resized() { face.setBounds(getLocalBounds()); if (!sized) return; const float s = (float)getWidth() / (float)Face::W; proc.uiScale = s; proc.uiScaleSet = true; }   /* the file is written when the hand rests: Face::timerCallback */
 juce::AudioProcessorEditor *DtProcessor::createEditor() { if (!uiKeep) uiKeep = std::make_shared<juce::SharedResourcePointer<DtShared>>(); return new DtEditor(*this); }
