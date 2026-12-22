@@ -234,6 +234,7 @@ void Engine::hit(int t, float vel, int note, int) { const int keep = ch[t].stepN
 const Pattern &Engine::patAt(long step, int &in, uint32_t &mask, int &idx) const
 {
     mask = 255; idx = curPat;
+    if (host) { idx = hostPat; in = hostStep(idx, step); return proj.pat[idx]; }
     if (songMode && !proj.song.parts.empty()) {
         const long total = (long)proj.song.bars() * 16; long s = total > 0 ? step % total : 0; if (s < 0) s += total;
         int inside = 0; const int pi = proj.song.at((int)(s / 128), inside); const Part &p = proj.song.parts[(size_t)std::max(0, pi)];
@@ -252,12 +253,23 @@ void Engine::schedule(long step)
         ch[t].pn = idx;
         if (!(mask & (1u << t))) { if (ch[t].stepNow >= 0) ch[t].stepNow = in; continue; }
         ch[t].stepNow = in;
+        if (host && p.s[t][in].vel != 0) continue;                               /* the host plays this one */
         const Step &s = p.s[t][in]; float v = (float)s.vel / 127.0f; int r = std::clamp((int)s.rat, 1, 4);
         if (s.vel == 0 && !(fz && t != KICK && t != RIDE && t != OPENHH && !p.empty() && rng.uni() < fill * (t == SNARE || t == PERC ? .7f : .35f))) continue;
         if (s.vel == 0) { v = .3f + .35f * rng.uni(); if (rng.uni() < fill * .3f) r = 2; }
         else if (s.prob < 100 && rng.uni() * 100.0f >= (float)s.prob) continue;
         for (int k = 0; k < r && nq < 96; ++k) q[nq++] = {(double)step + sw + (1.0 - sw) * k / r, t, in, v * (k ? .8f : 1.0f)};
     }
+}
+void Engine::hostHit(int pattern, int t, float vel)
+{
+    pattern = std::clamp(pattern, 0, NPAT - 1); hostPat = pattern;
+    const Pattern &p = proj.pat[pattern]; const long step = (long)std::floor(pos + .06); const bool free = pos - (double)step > .06; int in = hostStep(pattern, step);
+    if (p.s[t][in].vel == 0 && p.len > 16)          /* not where the pattern has it: the clip was moved by some bars */
+        for (int b = 16; b < p.len; b += 16) { const int k = (in + b) % p.len; if (p.s[t][k].vel != 0) { shift[pattern] = (int)((step - k) % p.len); in = k; break; } }
+    ch[t].pn = pattern; ch[t].stepNow = in;
+    const double sw = free ? pos - (double)step : (step & 1) ? par[gp(SWING)] * .5 : 0.0; const int r = std::clamp((int)p.s[t][in].rat, 1, 4);
+    for (int k = 0; k < r && nq < 96; ++k) q[nq++] = {(double)step + sw + (1.0 - sw) * k / r, t, in, vel * (k ? .8f : 1.0f)};
 }
 void Engine::control()   /* every 16 samples: the knobs, smoothed */
 {
@@ -302,7 +314,7 @@ void Engine::render(float *L, float *R, float *const *outs, int n)
         if (playing) {
             if (!seqMute) {
                 while ((double)nextStep <= pos + 1e-9) { schedule(nextStep); ++nextStep; }
-                for (int k = 0; k < nq;) { if (q[k].at <= pos + 1e-9) { const Q x = q[k]; q[k] = q[--nq]; strike(x.track, x.step, x.vel, -1); } else ++k; }
+                swallow();
             }
             pos += inc;
         }

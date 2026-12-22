@@ -45,5 +45,28 @@ int main(int argc, char **argv)
       const double each = (juce::Time::getMillisecondCounterHiRes() - t0) / n; const int during = f.drawn - was; f.fakeNow += 200; f.tick(); look(); ok(during == 1 && !f.moving() && f.drawn == was + 2 && full, "resizing: " + juce::String(n) + " sizes, drawn " + juce::String(during) + " x, " + juce::String(each, 1) + " ms each, worst " + juce::String(worst, 1) + " ms"); }
     /* the export */
     { p.setCurrentProgram(1); p.songMode = false; p.curPat = 2; auto f = dir.getChildFile("export.wav"); bool done = false, good = false; p.exportAudio(f, false, [&](bool g, juce::String) { done = true; good = g; }); for (int i = 0; i < 2400 && !done; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil(50); juce::WavAudioFormat w; std::unique_ptr<juce::AudioFormatReader> r(w.createReaderFor(f.createInputStream().release(), true)); ok(good && r && r->lengthInSamples > 48000 * 20, "export: " + juce::String(r ? (double)r->lengthInSamples / 48000.0 : 0.0, 1) + " s"); ok(p.exportMidi(dir.getChildFile("export.mid")) && dir.getChildFile("export.mid").getSize() > 200, "MIDI export"); }
+    /* SWTD Link: a host that leads (D4WN) plays the song as notes, from what the state tells it - against a twin that plays itself */
+    for (int k = 0; k < kits(); ++k) {
+        struct Head : juce::AudioPlayHead { double ppq = 0; juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setIsPlaying(true); i.setBpm(127.0); i.setPpqPosition(ppq); return i; } };
+        auto treeOf = [](DtProcessor &p) { juce::MemoryBlock mb; p.getStateInformation(mb); auto x = juce::AudioProcessor::getXmlFromBinary(mb.getData(), (int)mb.getSize()); return juce::ValueTree::fromXml(*x); };
+        DtProcessor own, led; Head h; for (auto *x : {&own, &led}) { x->setCurrentProgram(k); x->edit([](Project &q) { for (auto &pt : q.pat) for (auto &r : pt.s) for (auto &st : r) st.prob = 100; }); x->setValue(gp(FILL), 0); x->setValue(gp(SWING), .4f); }
+        auto st = treeOf(led); st.setProperty("dawMode", "2", nullptr); { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary(*st.createXml(), mb); led.setStateInformation(mb.getData(), (int)mb.getSize()); }
+        for (auto *x : {&own, &led}) { x->setPlayHead(&h); x->prepareToPlay(48000, 480); }
+        const auto ps = swtd::link::readPatterns(st); const auto song = swtd::link::readParts(st); int bars = 0; for (auto &q : song) bars += q.bars;
+        std::vector<std::pair<double, juce::MidiMessage>> notes; { double at = 0; for (auto &q : song) { for (auto &pt : ps) if (pt.n == q.pattern) for (int s = 0; s < q.bars * 16; ++s) for (auto &r : pt.rows) if (std::find(q.off.begin(), q.off.end(), r.note) == q.off.end() && r.steps[(size_t)(s % pt.length)] > 0) notes.push_back({at + s, juce::MidiMessage::noteOn(pt.n + 1, r.note, (juce::uint8)r.steps[(size_t)(s % pt.length)])}); at += q.bars * 16; } }
+        std::stable_sort(notes.begin(), notes.end(), [](auto &a, auto &b) { return a.first < b.first; });
+        const double per = 127.0 / 60.0 * 4.0 / 48000.0; size_t at = 0; double pos = 0, e[2] = {}, worst = 0; long n = 0; const double secs = juce::jmin(240.0, bars * 16.0 / per / 48000.0);
+        for (double t = 0; t < secs; t += .01) {
+            h.ppq = pos / 4.0; for (int w = 0; w < 2; ++w) { auto &x = w ? led : own; juce::AudioBuffer<float> b(x.getTotalNumOutputChannels(), 480); b.clear(); juce::MidiBuffer m; if (w) while (at < notes.size() && notes[at].first < pos + 480 * per) { m.addEvent(notes[at].second, juce::jlimit(0, 479, (int)std::ceil((notes[at].first - pos) / per))); ++at; } x.processBlock(b, m); for (int i = 0; i < 480; ++i) e[w] += b.getSample(0, i) * b.getSample(0, i); }
+            pos += 480 * per; if (++n % 200 == 0) { if (e[0] > 1e-3) worst = juce::jmax(worst, std::fabs(10.0 * std::log10((e[1] + 1e-9) / e[0]))); e[0] = e[1] = 0; }
+        }
+        juce::String hh; bool same = true; for (int t = 0; t < NTR; ++t) { const int a = (int)own.engine.hits[t].load(), b = (int)led.engine.hits[t].load(); same &= std::abs(a - b) <= 1; hh << a << "/" << b << " "; }
+        ok(same && worst < 1.5, juce::String("led by D4WN it plays the same, ") + kitName(k) + ": hits " + hh + "loudness off by " + juce::String(worst, 2) + " dB");
+    }
+    {   /* rows and copies from the host, and back to DAWLESS */
+        DtProcessor q; q.prepareToPlay(48000, 512); swtd::link::Row r; r.note = 38; for (int i = 0; i < 32; ++i) { r.steps.push_back(i == 21 ? 77 : 0); r.chance.push_back(i == 21 ? 40 : 100); } const auto lk = q.project().pat[3].lock[KICK][F1][0];
+        juce::AudioBuffer<float> b(q.getTotalNumOutputChannels(), 512); juce::MidiBuffer m; m.addEvent(swtd::link::hostRow(3, r), 0); m.addEvent(swtd::link::hostCopy(3, 9), 1); q.processBlock(b, m); q.drainHost(); const auto &p3 = q.project().pat[3], &p9 = q.project().pat[9];
+        ok(p3.len == 32 && p3.s[SNARE][21].vel == 77 && p3.s[SNARE][21].prob == 40 && p3.s[SNARE][4].vel == 0 && std::memcmp(&p3, &p9, sizeof p3) == 0 && std::memcmp(&lk, &p3.lock[KICK][F1][0], sizeof lk) == 0, "a row and a copy from the host arrive");
+        q.linked = q.dawMode = true; q.setDaw(false); ok(!q.linked.load() && !q.dawMode.load(), "DAWLESS lets go of the host"); }
     std::cout << (bad ? "FAILED" : "all fine") << std::endl; return bad ? 1 : 0;
 }
