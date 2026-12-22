@@ -1,6 +1,13 @@
 # Changes
 
 ## Unreleased
+- KICK: TUNE moves the whole kick now, from the punch to the tail. Before, only the deepest part moved, and on most speakers that was hard to hear
+- Every sound knob now does something you can hear, on every track and with every engine. I measured all of them and about 60 cases did next to nothing
+- KICK: IMPACT, KNOCK, CLICK, ROOM, SUB and WARM reach much further on the right half
+- HATS, OPEN HH and RIDE: SNAP, RING and METAL work with every engine, PITCH moves the noise too
+- CLAP: PITCH, HOLD and NOISE work. PERC: SNAP, NOISE, COLOR and RING work with every engine
+- Delay: DARK and DIRT go further
+- The factory kits sound the same. Your own kits can sound a little different where these knobs are not in the middle
 
 ## 1.1
 - DICHT and D4WN play together: load it on the BEAT track and its whole song stands in the BEAT view, part by part. Change a step there or on the panel, both show the same, and nothing plays twice (needs the D4WN update from today)

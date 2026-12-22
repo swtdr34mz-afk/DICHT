@@ -35,22 +35,26 @@ const DP DR[7][4] = {
 }
 
 /* ------------------------------------------------------------------ KICK */
+/* a knob with its sound's own value in the middle, off on the left, and on the right always enough to be heard */
+static inline float up(float base, float e, float top) { return e <= .5f ? base * 2.0f * e : mixf(base, std::max(top, 2.0f * base), 2.0f * e - 1.0f); }
 void KickV::start(const Common &c, const float *e, float v, float hz)
 {
     const float x = e[E1] * 3.0f; const int i = std::min(2, (int)x); const float u = x - (float)i;
     float g[8]; for (int k = 0; k < 8; ++k) g[k] = mixf(GI[i][k], GI[i + 1][k], u);
     auto two = [](float k, float o) { return std::pow(2.0f, (k - .5f) * o); };
     isr = c.isr; n = 0; on = true; vel = .35f + .65f * v; ph = 0; kPh = 0; f0 = hz;
-    A = 200.0f * two(e[E3], 2.0f); eA = 1; kA = dec(g[0] * two(e[E4], 2.4f), isr);
+    /* TUNE moves the whole kick, not only its tail: a tail of 27 to 55 Hz alone is not heard as a change. C1 = 1 */
+    const float rt = hz / 32.703f; kR = rt; A = 200.0f * rt * two(e[E3], 2.0f); eA = 1; kA = dec(g[0] * two(e[E4], 2.4f), isr);
     const float dc = g[1] * two(e[E5], 2.2f); env = 1; kE = dec(dc, isr);
-    dr = g[2] * two(e[E6], 2.6f); warm = .2f * e[E7];
-    sub = g[3] * 2.0f * e[F7]; sEnv = 1; nSub = (int)(.16f * dc / .15f * c.sr); kS = dec(.13f * dc / .15f, isr); dS = .05f * c.sr;
-    imp = g[4] * 2.0f * e[F1] * .55f; iEnv = 1; kI = dec(.045f, isr); gNoise = std::sqrt(c.sr / 48000.0f) * .8f;
+    dr = g[2] * two(e[E6], 2.6f); warm = .2f * e[E7]; even = .70f * std::max(0.0f, 2.0f * e[E7] - 1.0f);
+    sub = up(g[3], e[F7], 1.0f); sEnv = 1; nSub = (int)(.16f * dc / .15f * c.sr); kS = dec(.13f * dc / .15f, isr); dS = .05f * c.sr;
+    /* IMPACT, KNOCK, CLICK and WARM: inside the driven body they drown, so what the right half adds goes on top of it */
+    imp = g[4] * 1.1f * e[F1]; auto xt = [](float k, float a) { return a * std::max(0.0f, 2.0f * k - 1.0f); }; xI = xt(e[F1], .85f); xK = xt(e[F2], .80f); xC = xt(e[F3], 1.1f); iEnv = 1; kI = dec(.045f, isr); gNoise = std::sqrt(c.sr / 48000.0f) * .8f;
     knock = g[6] * 2.0f * e[F2]; kP = 1; kkP = dec(.009f, isr); kEnv = 1; kkE = dec(.022f, isr);
-    click = g[7] * 2.0f * e[F3]; cEnv = 1; kC = dec(.003f, isr); room = g[5] * 2.0f * e[F5];
+    click = g[7] * 2.0f * e[F3]; cEnv = 1; kC = dec(.003f, isr); room = up(g[5], e[F5], 3.0f);
     edge = 1.3f * two(e[F4], 2.0f); outG = 1.0f / std::tanh(edge * 1.35f);
     nEnd = (int)(.455f * std::max(.75f, dc / .15f) * c.sr); nFade = nEnd / 6;
-    gI = gOf(210, isr); gI2 = gOf(45, isr); gC1 = gOf(500, isr); gC2 = gOf(2600, isr); gT = gOf(2200.0f + 9000.0f * e[F4], isr);
+    gI = gOf(210 * rt, isr); gI2 = gOf(45 * rt, isr); gC1 = gOf(500, isr); gC2 = gOf(2600, isr); gT = gOf(2200.0f + 9000.0f * e[F4], isr);
     i1.clear(); i2.clear(); c1.clear(); c2.clear(); tone.clear(); aa.clear(); rng.s = 0x1234567u;
 }
 float KickV::tick(float &rm)
@@ -58,20 +62,21 @@ float KickV::tick(float &rm)
     if (!on) return 0;
     const float t = (float)n * isr;
     const float s = fsin(ph); ph += (f0 + A * eA) * isr; if (ph > 1) ph -= 1; eA *= kA;
-    float y = aa.run(dr * (s * env + warm * env * env * env * s * s)); env *= kE;
+    float y = aa.run(dr * (s * env + warm * env * env * env * s * s)); ex = even > 0 ? even * env * fsin(2.0f * ph) : 0.0f; env *= kE;
     if (n > nSub) sEnv *= kS;
     y += s * std::min((float)n / dS, 1.0f) * sEnv * sub;
     const float w = rng.bi() * gNoise;
-    if (iEnv > 1e-4f) { i1.run(w * 12.0f, gI, 1.0f); i2.run(i1.lp, gI2, 1.41f); y += std::tanh(i2.hp * iEnv) * imp; iEnv *= kI; }
-    if (kEnv > 1e-4f) { y += fsin(kPh) * kEnv * knock; kPh += (120.0f + 330.0f * kP) * isr; kP *= kkP; kEnv *= kkE; }
-    if (cEnv > 1e-4f) { c1.run(w * cEnv * 1.6f, gC1, 1.41f); c2.run(c1.hp, gC2, 1.41f); y += c2.lp * click * 1.6f; cEnv *= kC; }
-    y *= ramp01(n, (int)(.0006f / isr) + 1);
-    if (n > nEnd - nFade) y *= 1.0f - ramp01(n - (nEnd - nFade), nFade);
+    if (iEnv > 1e-4f) { i1.run(w * 12.0f, gI, 1.0f); i2.run(i1.lp, gI2, 1.41f); const float z = std::tanh(i2.hp * iEnv); y += z * imp; ex += z * xI; iEnv *= kI; }
+    if (kEnv > 1e-4f) { const float z = fsin(kPh) * kEnv; y += z * knock; ex += z * xK; kPh += (120.0f + 330.0f * kP) * kR * isr; kP *= kkP; kEnv *= kkE; }
+    if (cEnv > 1e-4f) { c1.run(w * cEnv * 1.6f, gC1, 1.41f); c2.run(c1.hp, gC2, 1.41f); y += c2.lp * click * 1.6f; ex += (c2.lp + 1.4f * c2.bp) * xC * 1.6f; cEnv *= kC; }
+    float rp = ramp01(n, (int)(.0006f / isr) + 1);
+    if (n > nEnd - nFade) rp *= 1.0f - ramp01(n - (nEnd - nFade), nFade);
+    y *= rp; ex *= rp;
     tone.run(y, gT, 1.41f); y = tone.lp;
     if (++n >= nEnd) on = false;
     (void)t;
     y *= vel; rm += y * room;
-    return std::tanh(edge * y) * outG;
+    return std::tanh(edge * y) * outG + ex * vel;
 }
 
 /* ------------------------------------------------------------------ FM */
@@ -132,11 +137,16 @@ void DrumV::start(const Common &c, int t, const float *e, float v, float kickHz,
     const float semi = std::round((e[F1] - .5f) * 24.0f) + dr.bi() * .25f * dA, col = two(e[E4], 2.0f) * (1.0f + .08f * dr.bi() * dA), dk = std::pow(4.0f, (e[F4] - .5f) * 2.0f) * (1.0f + .2f * dr.bi() * dA);
     f = (d.f < 0 ? -d.f * kickHz : d.f) * std::pow(2.0f, semi / 12.0f); chord = t == PERC && d.r == 1.0f && d.i > 1.0f;
     const bool metal = t == HATS || t == OPENHH || t == RIDE, clap = t == CLAP;
-    bend = d.bend / 12.0f * 2.0f * e[E2]; eB = 1; kB = dec(d.bT, isr); fmR = d.r; fmI = d.i * 2.0f * e[E5] * .15915494f;
-    tG = d.tG * 2.0f * e[E1] * (metal ? 0.0f : 1.0f); nG = d.nG * 2.0f * e[E3] * (clap ? 1.0f : 1.0f); mG = d.mG * (metal ? 2.0f * e[E1] : 1.0f);
+    bend = d.bend / 12.0f * 2.0f * e[E2]; eB = 1; kB = dec(d.bT, isr); fmR = d.r; fmI = (t == SNARE ? up(d.i, e[E5], 2.6f) : d.i * 2.0f * e[E5]) * (t == PERC || t == SNARE ? two(e[E4], 2.0f) : 1.0f) * .15915494f;
+    tG = metal ? 0.0f : up(d.tG, e[E1], .8f); nG = up(d.nG, e[E3], t == PERC ? .9f : 1.2f); mG = metal ? up(d.mG, e[E1], 1.6f) : d.mG; if (metal && e[E1] > .5f) nG *= 1.0f - .8f * (2 * e[E1] - 1);
     if (clap) { nG = d.nG; mG = d.mG; }
-    tE = nE = mE = sE = 1; kT = dec(d.tD * dk, isr); kN = dec(d.nD * dk, isr); kM = dec(d.mD * dk, isr); kSn = dec(.004f, isr); snap = metal || clap ? 0.0f : .5f * e[E2];
-    gN = gOf(d.nF * col * (clap ? two(e[E1], -1.0f) : 1.0f), isr); qN = 1.0f / d.nQ; gM = gOf(d.mF * col, isr); gLp = gOf(d.lp, isr); gHp = gOf(d.hp, isr);
+    tE = nE = mE = sE = 1; kT = dec(d.tD * dk, isr); kN = dec(d.nD * dk * (t == PERC ? 1.0f + 5.0f * std::max(0.0f, 2.0f * e[E3] - 1.0f) : 1.0f), isr); kM = dec(d.mD * dk, isr); kSn = dec(.004f, isr); snap = metal || clap ? 0.0f : up(.25f, e[E2], 1.0f);
+    bite = clap ? 0.0f : e[E2] > .5f ? (2 * e[E2] - 1) * 1.6f : (2 * e[E2] - 1) * .6f; bE = 1; kBi = dec(.007f, isr);     /* SNAP: the first milliseconds up or down, for every sound */
+    /* sounds without a tone: PITCH moves their filters, RING (the clap: NOISE) makes these narrow or wide at the same loudness */
+    const bool toneless = metal || clap || (t == PERC && d.tG < .2f); const float pf = toneless ? std::pow(2.0f, semi / 12.0f) : 1.0f, top = .42f * c.sr;
+    const float ring = clap ? two(e[E3], 4.0f) : metal || t == SNARE || toneless ? two(e[E5], -5.0f) : 1.0f; qN = ring / d.nQ; cN = 1.0f / std::sqrt(ring); kMet = 1.1f * ring; cMet = std::sqrt(ring);
+    gN = gOf(std::min(top, d.nF * col * pf * (clap ? two(e[E1], -1.0f) : 1.0f)), isr); gM = gOf(std::min(top, d.mF * col * pf), isr);
+    gLp = gOf(std::min(top, d.lp * (metal ? std::max(1.0f, pf) : t == SNARE || t == PERC ? two(e[E4], 3.0f) : 1.0f)), isr); gHp = gOf(d.hp * (metal ? pf : 1.0f), isr);
     drive = 1.0f + 4.0f * e[E6]; gain = d.gain * (.3f + .7f * v) / (1.0f + .9f * e[E6]);
     nBurst = clap ? 2 + (int)std::lround(e[E5] * 2.0f * (float)(d.bu - 2)) : 0; bLen = clap ? (int)(d.bm * .001f * two(e[E2], 1.6f) * (1.0f + .1f * dr.bi() * dA) * c.sr) + 1 : 1;
     nA = (int)(std::max(clap || metal ? .0010f : .0014f, .0025f * std::pow(80.0f, e[F2]) * (e[F2] > .01f ? 1.0f : 0.0f)) * c.sr) + 1; nH = (int)(.3f * e[F3] * e[F3] * c.sr) + (e[F2] > .01f ? nA : 0);
@@ -161,9 +171,9 @@ float DrumV::tick()
         const int k = n / bLen, in = n % bLen; const int up = std::min(bLen / 5, (int)(.0012f / isr)) + 1;
         if (k < nBurst) { ne = ramp01(in, up) * std::exp(-4.0f * (float)in / (float)bLen); if (in > bLen - up) ne *= 1.0f - ramp01(in - (bLen - up), up); ne *= .8f; }
         else ne = nE * ramp01(n - nBurst * bLen, up);
-        if (k >= nBurst) nE *= kN;
+        if (k >= nBurst && n > nBurst * bLen + nH) nE *= kN;
     } else if (n > nH) nE *= kN;
-    if (nG > 0 && ne > 1e-5f) { nf.run(w, gN, qN); y += nf.bp * qN * ne * nG * 1.4f; }
+    if (nG > 0 && ne > 1e-5f) { nf.run(w, gN, qN); y += nf.bp * qN * cN * ne * nG * 1.4f; }
     if (mG > 0 && mE > 1e-5f) {
         float s = 0;
         for (int i = 0; i < 6; ++i) {   /* band-limited squares */
@@ -171,13 +181,14 @@ float DrumV::tick()
             auto blep = [dt](float x) { if (x < dt) { x /= dt; return x + x - x * x - 1.0f; } if (x > 1.0f - dt) { x = (x - 1.0f) / dt; return x * x + x + x + 1.0f; } return 0.0f; };
             v += blep(p); float q = p + .5f; q -= std::floor(q); v -= blep(q); s += v; p += dt; p -= std::floor(p);
         }
-        mf.run(s * .22f, gM, 1.1f); y += mf.bp * mE * mG * 1.6f; if (n > nH) mE *= kM;
+        mf.run(s * .22f, gM, kMet); y += mf.bp * cMet * mE * mG * 1.6f; if (n > nH) mE *= kM;
     }
     if (n > nH) tE *= kT;
     y = aa.run(y * r * drive);
     l1.run(y, gLp, 1.8478f); l2.run(l1.lp, gLp, .7654f); h1.run(l2.lp, gHp, 1.41f);
     ++n; if (std::max({tG > 0 ? tE : 0.0f, nE, mG > 0 ? mE : 0.0f}) < 2e-5f) on = false;
-    return h1.hp * gain;
+    const float bi = 1.0f + bite * bE; bE *= kBi;
+    return h1.hp * gain * bi;
 }
 
 /* ------------------------------------------------------------------ the machine */
@@ -374,7 +385,7 @@ void Engine::render(float *L, float *R, float *const *outs, int n)
                 auto rd = [&](float d) { float q0 = (float)dw - d; if (q0 < 0) q0 += (float)dn; const int i0 = (int)q0; const float fr = q0 - (float)i0; return mixf(dl[k][(size_t)(i0 % dn)], dl[k][(size_t)((i0 + 1) % dn)], fr); };
                 w[k] = rd(dT[dSel]) * dX + (dX < 1 ? rd(dT[dSel ^ 1]) * (1 - dX) : 0);
             }
-            const float kl = 1.0f - std::exp(-2 * PI * (5200.0f - 4300.0f * G[DARK]) * c.isr), kh = 2 * PI * 180 * c.isr, fb = G[DFEED] * .86f, dd = 1.0f + 3.0f * G[DDIRT];
+            const float kl = 1.0f - std::exp(-2 * PI * (G[DARK] < .6f ? mixf(9000.0f, 2620.0f, G[DARK] / .6f) : mixf(2620.0f, 500.0f, (G[DARK] - .6f) / .4f)) * c.isr), kh = 2 * PI * 180 * c.isr, fb = G[DFEED] * .86f, dd = 1.0f + 3.0f * G[DDIRT] + 24.0f * std::max(0.0f, G[DDIRT] - .3f);
             float wr[2] = {sd + w[1] * fb, w[0] * fb};   /* ping-pong */
             for (int k = 0; k < 2; ++k) { dlp[k] += (wr[k] - dlp[k]) * kl; dhp[k] += (dlp[k] - dhp[k]) * kh; dl[k][(size_t)dw] = dsat[k].run((dlp[k] - dhp[k]) * dd) / dd + 1e-20f; }
             if (++dw >= dn) dw = 0;
@@ -383,7 +394,7 @@ void Engine::render(float *L, float *R, float *const *outs, int n)
         }
         {
             const int room = choice(par[gp(ROOM)], 3); static const float RT[3] = {.6f, 1.0f, 1.35f};
-            float a = 0, b = 0; hall.run(sh, .4f * std::pow(12.0f, G[HDECAY]) * RT[room], 6500.0f - 5200.0f * G[DARK], a, b, std::clamp(roomSz, .3f, 1.75f), .012f + .02f * G[HSIZE]);
+            float a = 0, b = 0; hall.run(sh, .4f * std::pow(12.0f, G[HDECAY]) * RT[room], G[DARK] < .6f ? mixf(9000.0f, 3380.0f, G[DARK] / .6f) : mixf(3380.0f, 900.0f, (G[DARK] - .6f) / .4f), a, b, std::clamp(roomSz, .3f, 1.75f), .012f + .02f * G[HSIZE]);
             const float p = 1.0f - .85f * std::min(1.0f, 1.2f * G[PUMP]) * (1.0f - duck); l += a * p * 1.5f; r += b * p * 1.5f;
         }
         /* the sum: GLUE (listens above 90 Hz, the kick does not shake it), MASS, LEVEL */
