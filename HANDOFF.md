@@ -24,12 +24,17 @@ Endton 36 / 33 / 30.9 Hz, 20-45 Hz +5.7 / +7.4 / +8.0 dB gegenueber der ersten K
 - Ansichten: SEQ | SOUND | MIX (SEQ enthaelt PATTERN und SONG)
 - MASS (Master-Druck), PUMP (gemeinsames Ducking), Gehoerschutz fest drin, Hoehen gedeckelt
 
-## GUI-Vorschau (22.12.2026)
-`docs/gui/`: SEQ, SOUND, MIX in kaltem Roehrenlicht, dazu SEQ in Rot als Alternative. Gezeichnet mit `preview.js` (Canvas, 1600 x 940), Masse direkt fuer das Plugin nutzbar. Schrift: Barlow Semi Condensed.
+## GUI (22.12.2026)
+Vorgabe: eigener Entwurf des Auftraggebers, 1:1 uebernehmen (Schwarz, Weiss, duenne Linien, Schrift Share Tech Mono). Oben links DICHT statt DRUMMACHINE. Zusaetzlich Automationszeile und Songstreifen, in allen Ansichten sichtbar.
+- `docs/gui/`: PATTERN, SONG, SOUND, MIX, gezeichnet mit `preview.js` (Canvas, 1672 x 1221); Positionen aus der Vorlage gemessen.
+- Spuren laut Vorlage: KICK, SNARE, CLAP, HATS, OPEN HH, RIDE, PERC 1, PERC 2. Die Spurenliste unter "Vorschlag" ist damit ueberholt.
+- Idee, noch nicht bestaetigt: RUMBLE sitzt in der Kick; PERC 1/2 haben waehlbare Engines (PERC, METAL, DRONE, STAB, NOISE). Klick auf einen Spurnamen oeffnet SOUND.
+- Vorlage hatte 17 Spalten (13 doppelt), gebaut werden 16.
 
 ## Offen
-- Leuchtfarbe (Roehrenlicht oder Rot) und Aufteilung der Ansichten abnehmen lassen
-- Default branch im Repo von `konzept` auf `main` stellen (nur in den GitHub-Einstellungen moeglich)
+- Spuren-Idee oben bestaetigen lassen
+- Platz fuer ? und Ko-fi festlegen (fehlen in der Vorlage)
+- Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen)
 
 ## Naechster Schritt
 Ablaeufe (build, automerge, auto-release) auf main, dann Arbeits-Branch: Kick-Engine B in C++, restliche Spuren, Sequencer, GUI. Erste Testversion nur Windows.
