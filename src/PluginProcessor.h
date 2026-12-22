@@ -59,7 +59,7 @@ public:
     void setTempo(float bpm); void tap();
     double bpm() const { return bpmNow.load(); }
     std::atomic<bool> hostPlaying{false}, internalPlay{false}, songMode{true}, rec{false}, dawMode{false}, ownTempo{false};
-    std::atomic<double> startAt{0}, posNow{0}, bpmNow{127}, seek{-1};
+    std::atomic<double> jumpTo{-1}, startAt{0}, posNow{0}, bpmNow{127}, seek{-1};
     std::atomic<int> patNow{0};
     dt::Engine engine;
     std::atomic<float> cpu{0};

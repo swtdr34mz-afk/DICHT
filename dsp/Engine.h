@@ -67,6 +67,8 @@ public:
     double pos = 0.0, bpm = 127.0;           /* pos: in 16ths from the start */
     int curPat = 0;
     uint32_t onlyTrack = 0;                  /* stems: a bit mask of the tracks heard (0: all) */
+    /* to another part without breaking the groove: same place inside the 8 bars, hits already on their way still come */
+    void jump(double part) { const double d = part - 128.0 * std::floor(pos / 128.0); pos += d; nextStep += (long)d; for (int k = 0; k < nq; ++k) q[k].at += d; }
     void locate(double p) { pos = p; nextStep = (long)std::ceil(p - 1e-6); nq = 0; }
     /* L, R: the main out; outs: 16 channels (8 stereo) or nullptr */
     void render(float *L, float *R, float *const *outs, int n);

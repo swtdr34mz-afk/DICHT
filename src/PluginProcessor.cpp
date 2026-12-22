@@ -67,7 +67,7 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
     const bool run = hostRuns || internalPlay.load();
     engine.songMode = songMode.load() && !engine.proj.song.parts.empty(); engine.curPat = curPat.load(); engine.seqMute = dawMode.load();
     if (hostRuns && ppq >= 0) { const double want = ppq * 4.0; if (!wasPlaying || std::fabs(want - engine.pos) > 0.02) engine.locate(want); else engine.pos = want; }
-    else { const double s = seek.exchange(-1.0); if (s >= 0) engine.locate(s); else if (run && !wasPlaying) engine.locate(posNow.load()); }
+    else { const double s = seek.exchange(-1.0); if (s >= 0) engine.locate(s); else if (run && !wasPlaying) engine.locate(posNow.load()); const double j = jumpTo.exchange(-1.0); if (j >= 0 && run) engine.jump(j); }
     engine.playing = run; wasPlaying = run;
     float *outs[NTR * 2]; for (int t = 0; t < NTR; ++t) { auto *b = getBus(false, t + 1); const bool on = b != nullptr && b->isEnabled(); const int c0 = on ? getChannelIndexInProcessBlockBuffer(false, t + 1, 0) : 0; for (int k = 0; k < 2; ++k) outs[t * 2 + k] = on && c0 + k < buf.getNumChannels() ? buf.getWritePointer(c0 + k) : nullptr; }
     auto record = [&](int t, float v) {
@@ -116,7 +116,7 @@ void DtProcessor::togglePlay(bool fromKey)
 void DtProcessor::playPart(int i)
 {
     if (i < 0 || i >= (int)pr.song.parts.size()) return; curPat = pr.song.parts[(size_t)i].pat;
-    if (songMode.load()) { int b = 0; for (int k = 0; k < i; ++k) b += pr.song.parts[(size_t)k].blocks; if (!hostPlaying.load()) locateBar(b * 8); }
+    if (songMode.load()) { int b = 0; for (int k = 0; k < i; ++k) b += pr.song.parts[(size_t)k].blocks; if (internalPlay.load()) jumpTo = b * 128.0; else if (!hostPlaying.load()) locateBar(b * 8); }
     if (!playing()) setPlay(true);
     ++changes;
 }
