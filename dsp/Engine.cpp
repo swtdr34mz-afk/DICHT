@@ -41,7 +41,8 @@ void KickV::start(const Common &c, const float *e, float v, float hz)
     float g[8]; for (int k = 0; k < 8; ++k) g[k] = mixf(GI[i][k], GI[i + 1][k], u);
     auto two = [](float k, float o) { return std::pow(2.0f, (k - .5f) * o); };
     isr = c.isr; n = 0; on = true; vel = .35f + .65f * v; ph = 0; kPh = 0; f0 = hz;
-    A = 200.0f * two(e[E3], 2.0f); eA = 1; kA = dec(g[0] * two(e[E4], 2.4f), isr);
+    /* TUNE moves the whole kick, not only its tail: a tail of 27 to 55 Hz alone is not heard as a change. C1 = 1 */
+    const float rt = hz / 32.703f; kR = rt; A = 200.0f * rt * two(e[E3], 2.0f); eA = 1; kA = dec(g[0] * two(e[E4], 2.4f), isr);
     const float dc = g[1] * two(e[E5], 2.2f); env = 1; kE = dec(dc, isr);
     dr = g[2] * two(e[E6], 2.6f); warm = .2f * e[E7];
     sub = g[3] * 2.0f * e[F7]; sEnv = 1; nSub = (int)(.16f * dc / .15f * c.sr); kS = dec(.13f * dc / .15f, isr); dS = .05f * c.sr;
@@ -50,7 +51,7 @@ void KickV::start(const Common &c, const float *e, float v, float hz)
     click = g[7] * 2.0f * e[F3]; cEnv = 1; kC = dec(.003f, isr); room = g[5] * 2.0f * e[F5];
     edge = 1.3f * two(e[F4], 2.0f); outG = 1.0f / std::tanh(edge * 1.35f);
     nEnd = (int)(.455f * std::max(.75f, dc / .15f) * c.sr); nFade = nEnd / 6;
-    gI = gOf(210, isr); gI2 = gOf(45, isr); gC1 = gOf(500, isr); gC2 = gOf(2600, isr); gT = gOf(2200.0f + 9000.0f * e[F4], isr);
+    gI = gOf(210 * rt, isr); gI2 = gOf(45 * rt, isr); gC1 = gOf(500, isr); gC2 = gOf(2600, isr); gT = gOf(2200.0f + 9000.0f * e[F4], isr);
     i1.clear(); i2.clear(); c1.clear(); c2.clear(); tone.clear(); aa.clear(); rng.s = 0x1234567u;
 }
 float KickV::tick(float &rm)
@@ -63,7 +64,7 @@ float KickV::tick(float &rm)
     y += s * std::min((float)n / dS, 1.0f) * sEnv * sub;
     const float w = rng.bi() * gNoise;
     if (iEnv > 1e-4f) { i1.run(w * 12.0f, gI, 1.0f); i2.run(i1.lp, gI2, 1.41f); y += std::tanh(i2.hp * iEnv) * imp; iEnv *= kI; }
-    if (kEnv > 1e-4f) { y += fsin(kPh) * kEnv * knock; kPh += (120.0f + 330.0f * kP) * isr; kP *= kkP; kEnv *= kkE; }
+    if (kEnv > 1e-4f) { y += fsin(kPh) * kEnv * knock; kPh += (120.0f + 330.0f * kP) * kR * isr; kP *= kkP; kEnv *= kkE; }
     if (cEnv > 1e-4f) { c1.run(w * cEnv * 1.6f, gC1, 1.41f); c2.run(c1.hp, gC2, 1.41f); y += c2.lp * click * 1.6f; cEnv *= kC; }
     y *= ramp01(n, (int)(.0006f / isr) + 1);
     if (n > nEnd - nFade) y *= 1.0f - ramp01(n - (nEnd - nFade), nFade);

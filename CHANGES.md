@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- KICK: TUNE moves the whole kick now, from the punch to the tail. Before, only the deepest part moved, and on most speakers that was hard to hear
 
 ## 1.1
 - DICHT and D4WN play together: load it on the BEAT track and its whole song stands in the BEAT view, part by part. Change a step there or on the panel, both show the same, and nothing plays twice (needs the D4WN update from today)

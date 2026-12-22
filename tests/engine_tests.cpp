@@ -60,6 +60,10 @@ int main()
       const int go[8] = {2, 1, 3, 0, 0, 3, 1, 2}; int k = 0; for (int i = 0; i < 400; ++i) { if (i % 7 == 3) { const double to = 256.0 * go[k++ % 8]; if (bad1) g.e->locate(to + std::fmod(g.e->pos, 128.0)); else g.e->jump(to); } g.run(.0137); w.run(.0137); }
       double d = 0; for (size_t i = 0; i < g.l.size(); ++i) d = std::max(d, (double)std::fabs(g.l[i] - w.l[i])); int h = 0; for (int t = 0; t < NTR; ++t) h += std::abs((int)g.e->hits[t].load() - (int)w.e->hits[t].load());
       if (bad1) ok(h > 0, "(counter-check: the plain way loses hits)", h, 1); else ok(h == 0 && d < 1e-3, "57 jumps between parts: every hit there, the sound the same", h, d); }
+    /* 9c TUNE must be heard on small speakers too: the kick above 90 Hz follows the note (the tail alone gave 1.2) */
+    { double cen[2]; for (int k = 0; k < 2; ++k) { Engine e; e.prepare(48000); kit(0, e.par, e.proj); e.par[tp(KICK, E2)] = (float)k; e.reset(); e.playing = false; std::vector<float> l(24064), r(24064); e.hit(KICK, .9f); for (int i = 0; i < 24000; i += 256) e.render(&l[(size_t)i], &r[(size_t)i], nullptr, 256);
+        double num = 0, den = 0; for (double f = 90; f < 900; f *= 1.02) { double a = 0, b = 0; for (int i = 0; i < 24000; i += 4) { a += l[(size_t)i] * std::cos(6.283185307 * f * i / 48000); b += l[(size_t)i] * std::sin(6.283185307 * f * i / 48000); } const double p = (a * a + b * b) * f; num += p * std::log2(f); den += p; } cen[k] = num / den; }
+      const double semis = 12 * (cen[1] - cen[0]); ok(semis > 3, "TUNE moves the kick above 90 Hz, semitones (tail only: 1.2)", semis, 3); }
     /* 10 quiet when nothing plays */
     { Rig g(48000, 0); g.e->playing = true; g.run(1); g.e->playing = false; g.run(14); float m = 0; for (size_t i = g.l.size() - 4800; i < g.l.size(); ++i) m = std::max(m, std::fabs(g.l[i])); ok(m < 1e-4, "stopped: silence", m, 1e-4); }
     printf(bad ? "%d FAILED\n" : "all fine\n", bad); return bad ? 1 : 0;

@@ -39,7 +39,7 @@ struct KickV {
     void start(const Common &c, const float *e, float vel, float kickHz);
     float tick(float &room);
     bool on = false; float vel = 1; int n = 0, nEnd = 0, nFade = 0;
-    float ph = 0, f0 = 33, A = 200, kA = 0, eA = 1, env = 1, kE = 0, dr = 5, warm = .1f, sub = 0, kS = 0, sEnv = 1, sRamp = 0, dS = 0, imp = 0, iEnv = 1, kI = 0, knock = 0, kPh = 0, kP = 1, kkP = 0, kEnv = 1, kkE = 0, click = 0, cEnv = 1, kC = 0, room = 0, edge = 1, isr = 0, gNoise = 1, outG = 1;
+    float ph = 0, f0 = 33, kR = 1, A = 200, kA = 0, eA = 1, env = 1, kE = 0, dr = 5, warm = .1f, sub = 0, kS = 0, sEnv = 1, sRamp = 0, dS = 0, imp = 0, iEnv = 1, kI = 0, knock = 0, kPh = 0, kP = 1, kkP = 0, kEnv = 1, kkE = 0, click = 0, cEnv = 1, kC = 0, room = 0, edge = 1, isr = 0, gNoise = 1, outG = 1;
     int nSub = 0; Svf i1, i2, c1, c2, tone; float gI = 0, gI2 = 0, gC1 = 0, gC2 = 0, gT = 0; Rng rng; TanhAA aa;
 };
 struct FmV {
