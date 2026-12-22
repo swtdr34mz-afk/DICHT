@@ -60,7 +60,7 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
     {
         const auto t = now(); const bool was = hostRaw.load();
         if (hostRuns && !was) { if (t - userStopAt.load() < 500) ignoreHost = true; else internalPlay = false; }                     /* the DAW starts: it leads - unless our STOP was the same press */
-        if (!hostRuns && was) { if (!ignoreHost.load()) hostStopAt = t; ignoreHost = false; if (t - userPlayAt.load() >= 500) internalPlay = false; }        /* the DAW stops: all stops - unless our PLAY was the same press */
+        if (!hostRuns && was) { if (!ignoreHost.load()) hostStopAt = t; ignoreHost = false; if (t - userPlayAt.load() >= 500) { internalPlay = false; startAt = 0.0; posNow = 0.0; } }        /* the DAW stops: all stops - unless our PLAY was the same press */
         hostRaw = hostRuns; hostRuns = hostRuns && !ignoreHost.load();
     }
     hostPlaying = hostRuns; bpmNow = tempo; engine.bpm = tempo;
@@ -88,7 +88,7 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
         } else if (msg.isAllSoundOff()) engine.reset();
     }
     go(n); midi.clear();
-    if (run) { posNow = engine.pos; int in = 0; uint32_t mk = 0; juce::ignoreUnused(in, mk); if (engine.songMode) { const int bl = engine.proj.song.blocks(); if (bl > 0) { int ins = 0; const int pi = engine.proj.song.at((int)((long)(engine.pos / 128.0) % bl), ins); patNow = engine.proj.song.parts[(size_t)juce::jmax(0, pi)].pat; } } else patNow = curPat.load(); }
+    if (run) { if (playing()) posNow = engine.pos; int in = 0; uint32_t mk = 0; juce::ignoreUnused(in, mk); if (engine.songMode) { const int bl = engine.proj.song.blocks(); if (bl > 0) { int ins = 0; const int pi = engine.proj.song.at((int)((long)(engine.pos / 128.0) % bl), ins); patNow = engine.proj.song.parts[(size_t)juce::jmax(0, pi)].pat; } } else patNow = curPat.load(); }
     const double sec = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0), have = n / juce::jmax(1.0, getSampleRate());
     if (n > 0) cpu = cpu.load() * 0.95f + 0.05f * (float)(sec / have);
 }
@@ -104,8 +104,8 @@ void DtProcessor::tap()
 }
 void DtProcessor::setPlay(bool on)
 {
-    if (on) { if (!playing() && !songMode.load()) posNow = 0.0; userPlayAt = now(); userStopAt = now() - 10000; ignoreHost = false; if (!hostRaw.load() || !playing()) internalPlay = true; }
-    else { userStopAt = now(); internalPlay = false; if (hostRaw.load()) ignoreHost = true; hostPlaying = false; }
+    if (on) { if (!playing()) { const double s = songMode.load() ? startAt.load() : 0.0; startAt = 0.0; posNow = s; seek = s; } userPlayAt = now(); userStopAt = now() - 10000; ignoreHost = false; if (!hostRaw.load() || !playing()) internalPlay = true; }
+    else { userStopAt = now(); internalPlay = false; if (hostRaw.load()) ignoreHost = true; hostPlaying = false; startAt = 0.0; posNow = 0.0; }
     ++changes;
 }
 void DtProcessor::togglePlay(bool fromKey)
@@ -117,7 +117,7 @@ void DtProcessor::playPart(int i)
 {
     if (i < 0 || i >= (int)pr.song.parts.size()) return; curPat = pr.song.parts[(size_t)i].pat;
     if (songMode.load()) { int b = 0; for (int k = 0; k < i; ++k) b += pr.song.parts[(size_t)k].blocks; if (!hostPlaying.load()) locateBar(b * 8); }
-    if (!playing()) { const double at = posNow.load(); setPlay(true); if (songMode.load()) posNow = at; }
+    if (!playing()) setPlay(true);
     ++changes;
 }
 

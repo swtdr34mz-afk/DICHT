@@ -53,12 +53,13 @@ public:
     void setPlay(bool on); void togglePlay(bool fromKey = false); void playPart(int part);
     juce::uint32 fakeNow = 0;              /* (the tests' clock) */
     bool playing() const { return hostPlaying.load() || internalPlay.load(); }
-    void locateBar(int bar) { seek.store((double)bar * 16.0); if (!playing()) posNow.store((double)bar * 16.0); }
+    /* PLAY after STOP begins at the 1 again. Only a place chosen while stopped (a click on a song part) counts, once. */
+    void locateBar(int bar) { const double s = (double)bar * 16.0; seek.store(s); if (!playing()) { posNow.store(s); startAt.store(s); } }
     void hit(int t, float vel) { pad[t].store(vel); }
     void setTempo(float bpm); void tap();
     double bpm() const { return bpmNow.load(); }
     std::atomic<bool> hostPlaying{false}, internalPlay{false}, songMode{true}, rec{false}, dawMode{false}, ownTempo{false};
-    std::atomic<double> posNow{0}, bpmNow{127}, seek{-1};
+    std::atomic<double> startAt{0}, posNow{0}, bpmNow{127}, seek{-1};
     std::atomic<int> patNow{0};
     dt::Engine engine;
     std::atomic<float> cpu{0};
