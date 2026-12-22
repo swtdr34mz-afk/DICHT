@@ -12,17 +12,33 @@ def put(b,p,y,g=1.):
     i=int(p*sr); 
     if i<len(b): n=min(len(y),len(b)-i); b[i:i+n]+=g*y[:n]
 # KICK: gemessene Kurve f=40+233*exp(-t/27ms), Schweller 87 ms, Drive 3.9
-def kick():
-    t=T(.42); fr=40+233*np.exp(-t/.027); ph=2*np.pi*np.cumsum(fr)/sr
-    e=np.exp(-t/.087); body=sat(np.sin(ph)*e+.04*e**2,3.9)
-    knock=np.sin(2*np.pi*np.cumsum(170+500*np.exp(-t/.006))/sr)*np.exp(-t/.014)*.22
-    click=f(r.standard_normal(len(t))*np.exp(-t/.0025),'band',[900,4500])*.16
-    y=body+knock+click; y[:24]*=np.linspace(0,1,24); y[-2000:]*=np.linspace(1,0,2000)
-    return sat(y,1.15)
+import sys
+# f0 Endton, A Fallhoehe, tp Fallzeit, dc Abkling, dr Drive, sub Nachschub, imp Aufprall, room Raum
+V={'0':None,
+ 'A':dict(f0=36,A=215,tp=.032,dc=.120,dr=4.5,sub=.25,imp=.30,room=.16),
+ 'B':dict(f0=33,A=200,tp=.040,dc=.150,dr=5.5,sub=.40,imp=.45,room=.28),
+ 'C':dict(f0=30.9,A=190,tp=.050,dc=.175,dr=8.0,sub=.50,imp=.65,room=.42)}
+VAR=sys.argv[1] if len(sys.argv)>1 else 'B'
+def kick(v=None):
+    v=v or V[VAR]; q=np.random.default_rng(3); t=T(.455); n=len(t)
+    ph=2*np.pi*np.cumsum(v['f0']+v['A']*np.exp(-t/v['tp']))/sr
+    e=np.exp(-t/v['dc']); x=np.sin(ph)*e
+    body=sat(x+.10*e*x**2,v['dr'])                      # asymmetrisch: warme gerade Obertoene
+    sub=np.sin(ph)*np.clip(t/.05,0,1)*np.exp(-np.maximum(t-.16,0)/.13)*v['sub']
+    imp=f(f(q.standard_normal(n),'low',210,3),'high',45); imp/=imp.std(); imp=sat(imp*np.exp(-t/.045),.8)*v['imp']*.55
+    knock=np.sin(2*np.pi*np.cumsum(120+330*np.exp(-t/.009))/sr)*np.exp(-t/.022)*.30
+    click=f(q.standard_normal(n)*np.exp(-t/.003),'band',[500,2600])*.16
+    y=body+sub+imp+knock+click; y=y-f(y,'low',12,1)*.0
+    ti=T(.40); ir=f(f(q.standard_normal(len(ti))*np.exp(-ti/.13),'low',240,2),'high',50); ir/=np.sqrt(np.sum(ir**2))
+    wet=S.fftconvolve(y,ir)[:n]; d=int(.022*sr); wet=np.r_[np.zeros(d),wet[:-d]]
+    y=y+wet/np.abs(wet).max()*v['room']
+    y=f(y,'high',22); y=sat(y,1.3)
+    y[:24]*=np.linspace(0,1,24); y[-3600:]*=np.cos(np.linspace(0,np.pi/2,3600))**2
+    return y/np.abs(y).max()
 K=kick()
 def on(b,a,z=bars): return a<=b<z
 kb=np.zeros(N); duck=np.ones(N); td=T(st*4); 
-dc=np.clip((td-.02)/.30,0,1)**1.5
+dc=np.clip((td-.05)/.33,0,1)**1.5
 for b in range(bars):
     for q in range(4):
         p=(b*16+q*4)*st; i=int(p*sr); duck[i:i+len(dc)]=dc
@@ -82,12 +98,14 @@ mix=M(kb)+M(ref(rb)*rin)*g('rb')+ref(dr)*g('dr')+M(ref(hh))*g('hh')+ref(st2)*g('
 sd=(mix[:,0]-mix[:,1])/2; m=mix.mean(1); sd=f(sd,'high',150); mix=np.stack([m+sd,m-sd],1)
 mix=sat(mix,.3); mix=mix/abs(mix).max()*10**(-3/20)
 n=int(2*sr); mix[-n:]*=np.linspace(1,0,n)[:,None]
-wavfile.write('DICHT_Klangprobe.wav',sr,(mix*8388607).astype(np.int32)*256)
+wavfile.write(f'track_{VAR}.wav',sr,(mix*8388607).astype(np.int32)*256)
 kk=np.zeros(int(8*st*4*sr))
 for i in range(8): put(kk,i*4*st,K)
-wavfile.write('kick.wav',sr,(kk/abs(kk).max()*.7079*2147483000).astype(np.int32))
+wavfile.write(f'kick_{VAR}.wav',sr,(kk/abs(kk).max()*.7079*2147483000).astype(np.int32))
 # Vergleich
 B={'20-60':(20,60),'60-120':(60,120),'120-300':(120,300),'300-1k':(300,1000),'1-4k':(1000,4000),'4-8k':(4000,8000),'8-16k':(8000,16000)}
 for nm,a,z in [('voll 8-11',8,11),('sweep 12-16',12,16),('ende 16-19',16,19)]:
     y=mix[int(a*16*st*sr):int(z*16*st*sr)].mean(1)
     print(nm,'crest %.1f'%(20*np.log10(abs(y).max())-rms(y)),{k:round(float(rms(S.sosfiltfilt(S.butter(4,v,'band',fs=sr,output='sos'),y))-rms(y)),1) for k,v in B.items()})
+
+np.save(f'K_{VAR}.npy',K)

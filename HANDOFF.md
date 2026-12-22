@@ -13,7 +13,11 @@ Drum Machine, mit der man allein einen kompletten Techno-Track baut: dunkel, har
 - Seitensignal unter 120 Hz ca. -17 bis -20 dB unter der Mitte
 
 ## Klangprototyp
-`docs/klang/prototype.py` (numpy/scipy) erzeugt eine 38-s-Probe ohne Samples. Kick (unter 400 Hz, erste 150 ms) korreliert mit den Referenzen zu 0.98.
+`docs/klang/prototype.py` (numpy/scipy) erzeugt eine 38-s-Probe ohne Samples. Aufruf: `python3 prototype.py B`.
+
+## Kick-Richtung (22.12.2026)
+Wunsch: tiefer und fetter als die Referenzen, "als haette sie ein Riese eingespielt". Drei Varianten in `docs/klang/prototype.py` (Aufruf mit A, B oder C):
+Endton 36 / 33 / 30.9 Hz, 20-45 Hz +5.7 / +7.4 / +8.0 dB gegenueber der ersten Kick (gleicher Spitzenpegel). Schichten: Koerper, Sub-Nachschub, Aufprall, Raum. Auswahl steht aus.
 
 ## Vorschlag
 - 8 Spuren: KICK, RUMBLE, DRONE, HAT, METAL, PERC, STAB, NOISE. RUMBLE wird aus der Kick erzeugt.
