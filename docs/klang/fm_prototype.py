@@ -1,5 +1,5 @@
 import sys, numpy as np
-sys.argv=['x','B']; src=open('prototype.py').read(); exec(src[:src.index('# DRONE')].replace('bars=20','bars=24'))
+sys.argv=['x','B']; src=open('prototype.py').read(); exec(src[:src.index('# DRONE')].replace('bars=20','bars=24').replace('# RUMBLE:','w6=np.hanning(int(.008*sr)); duck=np.convolve(duck,w6/w6.sum(),"same")\n# RUMBLE:'))
 # 12 Sweetspots: Verhaeltnisse ra/rb, Index, Mod-Abfall, Rueckkopplung, Tonfall(Halbtoene), Koerper
 SP=[('VOID',.5,1,1.0,.9,.0,0,.9),('DEEP',1,.5,1.4,.7,.05,3,.8),('WOOD',1.5,3,1.5,.16,.0,5,.4),('PIPE',2,1,1.7,.45,.05,0,.5),
     ('TANK',1.414,.5,1.6,.55,.1,2,.6),('KNOCK',3,1.5,2.2,.12,.0,9,.5),('TUNNEL',1.005,2,1.8,.8,.15,0,.6),('BELL',3.5,1,1.1,.6,.0,0,.35),
@@ -10,17 +10,17 @@ def fm(spot=.3,tune=.4,depth=.5,decay=.4,body=.5,dirt=.3,vel=1.,seed=0,L=.7):
     st=int(round(tune*14)); f0=65.406*2**((12*(st//5)+SC[st%5])/12)            # C-Moll-Pentatonik, zur Kick gestimmt
     mix=lambda k:(1-u)*a[k]+u*b[k]
     d=.05*(16**decay); md=d*mix(4)*1.0
-    drop=mix(6)*np.exp(-t/.018); fi=f0*2**(drop/12)*(1+.0008*np.sin(seed)); ph=2*np.pi*np.cumsum(fi)/sr
-    env=np.exp(-t/d); me=np.exp(-t/md); y=0
+    drop=mix(6)*np.exp(-t/.018); fi=f0*2**(drop/12)*(1+.0008*np.sin(seed)); ph=2*np.pi*(np.cumsum(fi)-fi[0])/sr
+    ra=lambda s:.5-.5*np.cos(np.pi*np.clip(t/s,0,1)); at=np.clip(.5/f0,.0025,.006); env=np.exp(-t/d)*ra(at); me=np.exp(-t/md)*ra(at*1.6); y=0
     for s,g in ((a,1-u),(b,u)):
         if g<1e-3: continue
         I=mix(3)*(.35+1.5*depth)*(.7+.3*vel)
         hi=max(s[1],s[2]*.6); I=min(I,max(.4,(3600/f0-1)/hi-1))                 # hoechstes Seitenband bleibt unter ca. 3.6 kHz
-        fb=mix(5); m1=np.sin(ph*s[1]+fb*np.sin(ph*s[1])+.3*seed); m2=np.sin(ph*s[2])
+        fb=mix(5); m1=np.sin(ph*s[1]+fb*np.sin(ph*s[1])); m2=np.sin(ph*s[2])
         y=y+np.sqrt(g)*np.sin(ph+I*me*(m1+.45*m2))
-    sub=np.sin(ph*(.5 if f0>120 else 1))*np.exp(-t/(d*.8))*mix(7)*body
+    sub=np.sin(ph*(.5 if f0>120 else 1))*np.exp(-t/(d*.8))*ra(at)*mix(7)*body
     y=(y*env+sub)*(.6+.4*vel); y=sat(y,1+3.*dirt)/np.tanh(1+3.*dirt)
-    y=f(f(y,'low',4200-1500*dirt,2),'high',52,2); y[:40]*=np.linspace(0,1,40); y[-1500:]*=np.linspace(1,0,1500)
+    y=f(f(y,'low',3000-900*dirt,4),'high',52,2); y[-4800:]*=.5+.5*np.cos(np.linspace(0,np.pi,4800))
     e=np.sqrt(np.mean(y[:int(.12*sr)]**2)); return y/(e+1e-6)*.22
 def old(mod,amt,dec,car,L=.7):                                                 # Prinzip DRUMFRUIT: frei laufende Tonhoehen
     t=T(L); fc=35*(1500/35)**car; fmm=25*200**mod; d=.02*65**dec; e=np.exp(-t/d)
@@ -53,7 +53,7 @@ if __name__=='__main__':
         du=np.ones(n)
         for b in range(nb*4):
             i=int(b*4*st*sr); du[i:i+len(dc)]=dc[:max(0,min(len(dc),n-i))]
-        du=(.35+.65*du)[:,None]
+        w6=np.hanning(int(.008*sr)); du=np.convolve(du,w6/w6.sum(),'same'); du=(.35+.65*du)[:,None]
         x=k[:,None]*.62+(dry[:,None]*.85+wet*.55+r*.42)*du
         if full: x=x+rb[:n,None]/np.std(rb)*.055*(np.arange(n)>=2*B)[:,None]+h[:,None]
         x=sat(x,.45); x=x/abs(x).max()*10**(-3/20); x[-sr:]*=np.linspace(1,0,sr)[:,None]; return x

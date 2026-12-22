@@ -1,6 +1,6 @@
 # DICHT – Handoff
 
-**Stand 22.12.2026:** Konzept und Klangprototyp. Noch kein Plugin-Code. Konzept noch nicht abgenommen.
+**Stand 22.12.2026:** Erste Version gebaut (Branch `v1`, PR mit `test` + `hold`). Klang, Look und Spuren sind abgenommen; es fehlt der Hoertest der echten Version.
 
 ## Idee
 Drum Machine, mit der man allein einen kompletten Techno-Track baut: dunkel, hart, massiv, Underground/Minimal. Kein Acid, kein Trance, kein Mainstream. Eigene Idee ohne Hardware-Vorbild.
@@ -45,9 +45,20 @@ Wunsch: wie die FM-Spur in DRUMFRUIT INSECT, aber moderner, tief, sofort gut, vi
 - 1000 Zufallsstellungen: staerkster Ton in der Tonart 100 % (altes Prinzip 25 %), Hoehenanteil ueber 4 kHz bei 95 % der Klaenge unter -32 dB.
 - Pegelausgleich im Prototyp gemessen; im Plugin als feste Tabelle einmessen, nicht nachregeln. DRIFT ist im Prototyp noch nicht enthalten.
 
-## Offen
-- Spuren-Idee oben bestaetigen lassen
-- Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen)
+## Aufbau
+- `dsp/Params.*` Parameter, Texte, Pattern/Song, Kits. `dsp/Engine.*` Klang + Sequencer, ohne JUCE.
+- `src/PluginProcessor.*` Host, Undo, State, Export. `src/PluginEditor.*` ein Bild (1672 x 1240): `scene()` zeichnet und merkt sich zugleich die Klickflaechen.
+- Hausregel NICHTS KNACKT (gemeldet 22.12.: das Pumpen sprang in 1 Sample herunter und knackte auf ausklingenden Toenen). `tests/engine_tests.cpp` prueft Anschlag, Pumpen, Neuanschlag, Regler, Mute; Gegenprobe mit hartem Pumpen schlaegt an.
+- Zweites Knacken (gemeldet 22.12., FM-Hoerprobe ab Sekunde 4 = WOOD): die FM-Modulation war im ersten Moment voll offen und nach 20 ms weg, ein Tick bei 1-5 kHz. Der erste Test hoerte nur ueber 6 kHz hin. Jetzt oeffnet sie ueber 14 ms und faellt nie schneller als 40 ms; WOOD, KNOCK, RUST, CHAIN neu abgestimmt (die Tabelle in `docs/klang/fm_prototype.py` ist damit ueberholt). Eigener Tick-Test.
+- PLAY/STOP: die Leertaste erreicht oft auch die DAW (gemeldet 22.12.: DICHT stoppte, lief aber weiter). Regeln stehen in `PluginProcessor.h` bei `setPlay`; vier nachgestellte Faelle in DichtShot.
+- PLAY nach STOP beginnt wieder bei der 1 (Song und Pattern); nur eine im Stand gewaehlte Stelle zaehlt, einmal. Fuehrt die DAW, gilt deren Position.
+- Wechsel waehrend es laeuft: das neue Pattern uebernimmt an derselben Stelle (`Engine::jump`, gleiche Stelle im 8-Takt-Block), es faengt nicht bei der 1 an.
+- Klick auf einen Songteil spielt ihn: mit PLAY SONG weiter im Song ab dort, ohne laeuft sein Pattern im Kreis.
+- `tools/snapshot.cpp` (DichtShot): alle Ansichten als Bild, Ueberlappungen, Klickraender, jeder Step und Regler, State, Undo, Export.
 
-## Naechster Schritt
-Ablaeufe (build, automerge, auto-release) auf main, dann Arbeits-Branch: Kick-Engine B in C++, restliche Spuren, Sequencer, GUI. Erste Testversion nur Windows.
+## Offen
+- Release freigegeben am 22.12.2026. Homepage-Karte, Handbuch (`manuals/dicht/`) im Homepage-Repo.
+- Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen). Bis dahin nach jedem Release `konzept` auf `main` nachziehen, damit die Ablaeufe dort aktuell sind.
+- Section Zoom fehlt noch (Fenster ist frei skalierbar)
+- Idee: Pattern-Wechsel wahlweise erst auf der naechsten Eins
+- Nicht geprueft: echte DAWs auf dem Mac

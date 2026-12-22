@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The engine's tests. First of all: NOTHING CLICKS, in no setting. */
+#include "../dsp/Engine.h"
+#include <algorithm>
+#include <cstdio>
+#include <functional>
+#include <memory>
+using namespace dt;
+static int bad = 0;
+static void ok(bool c, const char *what, double v = 0, double w = 0) { printf("%s %s (%.2f, %.2f)\n", c ? "ok  " : "FAIL", what, v, w); if (!c) ++bad; }
+static float hf(const std::vector<float> &x, int a, int b, float sr)   /* the loudest above 6 kHz, 24 dB/oct */
+{
+    Svf s1, s2; const float g = std::tan(3.14159f * 6000.0f / sr); float m = 0;
+    for (int i = std::max(0, a - 2000); i < b && i < (int)x.size(); ++i) { s1.run(x[(size_t)i], g, 1.8478f); s2.run(s1.hp, g, .7654f); if (i >= a) m = std::max(m, std::fabs(s2.hp)); }
+    return m;
+}
+static float pk(const std::vector<float> &x) { float m = 0; for (float v : x) m = std::max(m, std::fabs(v)); return m; }
+static double dB(double x) { return 20 * std::log10(x + 1e-9); }
+struct Rig {
+    std::unique_ptr<Engine> e = std::make_unique<Engine>(); float sr; std::vector<float> l, r;
+    explicit Rig(float rate = 48000, int k = 3) : sr(rate) { e->prepare(rate); kit(k, e->par, e->proj); e->reset(); e->bpm = 127; }
+    void run(double sec, int block = 128, const std::function<void(int)> &each = {}) { int n = (int)(sec * sr); while (n > 0) { const int m = std::min(block, n); const size_t o = l.size(); l.resize(o + (size_t)m); r.resize(o + (size_t)m); if (each) each((int)o); e->render(&l[o], &r[o], nullptr, m); n -= m; } }
+    float &p(int t, int k) { return e->par[tp(t, k)]; }
+};
+static void dry(Rig &g) { for (int t = 0; t < NTR; ++t) { g.p(t, HALL) = g.p(t, DLY) = 0; } g.p(KICK, F8) = 0; g.e->par[gp(MASS)] = 0; g.e->par[gp(GLUE)] = 0; g.e->par[gp(PUNCH)] = 0; g.e->par[gp(PUMP)] = 0; g.e->reset(); }
+
+int main()
+{
+    Rng rn; rn.s = 77;
+    /* 1 the attack of FM in 400 random settings */
+    { double worst = -99; for (int i = 0; i < 400; ++i) { Rig g; for (int k = E1; k <= E7; ++k) g.p(FM, k) = rn.uni(); g.p(FM, F1) = rn.uni(); dry(g); g.run(.02); const int a = (int)g.l.size(); g.e->hit(FM, .3f + .7f * rn.uni()); g.run(.25); worst = std::max(worst, dB(hf(g.l, a, a + 480, g.sr) / pk(g.l))); }
+      ok(worst < -24, "FM: no click at the attack, 400 random settings [dB]", worst, -24); }
+    /* 1b the TICK in the mids (heard 22.12. on WOOD): 1.2 kHz and up must not flash in the first 12 ms and be gone 30 ms later */
+    { auto tick = [&](const float *e, double &lvl, double &fall) { Common c; Rng d; FmV v; v.start(c, e, 1, 65.4f, (int)std::lround(e[E2] * 14), d); Svf a, b; const float g = std::tan(3.14159f * 1200 / 48000); double m1 = 0, m2 = 0, p = 0; for (int i = 0; i < 9600; ++i) { const float x = v.tick(); a.run(x, g, 1.8478f); b.run(a.hp, g, .7654f); const double h = std::fabs(b.hp); p = std::max(p, (double)std::fabs(x)); if (i < 576) m1 = std::max(m1, h); if (i > 1200 && i < 2160) m2 = std::max(m2, h); } lvl = dB(m1 / p); fall = dB((m1 + 1e-7) / (m2 + 1e-7)); };
+      float e[NTP]; for (int i = 0; i < NTP; ++i) e[i] = info(tp(FM, i)).def; e[E2] = .4f; e[E7] = 0; double wf = -99, wl = -99, l, f; for (int i = 0; i <= 44; ++i) { e[E1] = (float)i / 44; tick(e, l, f); if (l > -30) wf = std::max(wf, f); wl = std::max(wl, l); } ok(wf < 8 && wl < -11, "FM: no tick along the whole SPOT knob [falls dB, level dB]", wf, wl);
+      int n = 0; for (int i = 0; i < 2000; ++i) { for (int k = E1; k <= E7; ++k) e[k] = rn.uni(); tick(e, l, f); n += l > -26 && f > 14; } ok(n < 10, "FM: ticks in 2000 random settings", n, 10); }
+    /* 2 tonal drums without their noise */
+    { double worst = -99; for (int i = 0; i < 300; ++i) { Rig g; const int t = i & 1 ? PERC : SNARE; g.p(t, E1) = .3f + .7f * rn.uni(); g.p(t, E2) = 0; g.p(t, E3) = 0; g.p(t, E5) = rn.uni() * .6f; g.p(t, E6) = rn.uni(); g.p(t, F1) = rn.uni(); g.p(t, F4) = rn.uni(); g.p(t, ENGINE) = t == PERC ? (float)(rn.next() % 3) / 3.0f : 0; dry(g); g.run(.02); const int a = (int)g.l.size(); g.e->hit(t, 1); g.run(.2); worst = std::max(worst, dB(hf(g.l, a, a + 480, g.sr) / pk(g.l))); }
+      ok(worst < -20, "PERC, SNARE: no click at the attack (tone alone) [dB]", worst, -20); }
+    /* 3 every track starts at zero */
+    for (int t = 0; t < NTR; ++t) { double worst = 0; for (int i = 0; i < 60; ++i) { Rig g; for (int k = F1; k <= E7; ++k) if (k != F5) g.p(t, k) = rn.uni(); dry(g); g.e->hit(t, 1); g.run(.3); const int L = g.e->latency(); float m = 0; for (int k = 0; k < L + 5; ++k) m = std::max(m, std::fabs(g.l[(size_t)k])); worst = std::max(worst, (double)m / (pk(g.l) + 1e-6)); } ok(worst < .12, TRACK[t], worst, .12); }
+    /* 4 THE PUMP: a long FM tone under a silent kick must not jump */
+    { double worst = -99; for (int i = 0; i < 40; ++i) { Rig g; dry(g); g.e->par[gp(PUMP)] = 1; g.p(FM, PUMPA) = 1; g.p(KICK, LEVEL) = 0; g.p(FM, E1) = (float)i / 39; g.p(FM, E4) = 1; g.p(FM, F4) = 1; g.p(FM, E3) = .2f; g.e->reset(); g.e->hit(FM, 1); g.run(.4 + .01 * rn.uni()); const int a = (int)g.l.size(); g.e->hit(KICK, 1); g.run(.1); worst = std::max(worst, dB(hf(g.l, a, a + 1200, g.sr) / pk(g.l)) - std::max(-60.0, dB(hf(g.l, a - 3000, a, g.sr) / pk(g.l)))); }
+      ok(worst < 8, "PUMP: no click where the kick pushes the tail down [dB over the tone itself]", worst, 8); }
+    /* 5 struck again while it sounds, ratchets */
+    { double worst = -99; for (int i = 0; i < 60; ++i) { Rig g; dry(g); g.p(FM, E1) = 0; g.p(FM, E2) = 0; g.p(FM, E3) = .1f; g.p(FM, E4) = .9f; g.p(FM, E6) = 0; g.e->hit(FM, 1); g.run(.1 + .05 * rn.uni()); const int a = (int)g.l.size(); g.e->hit(FM, .8f); g.run(.1); worst = std::max(worst, dB(hf(g.l, a, a + 1200, g.sr) / pk(g.l))); } ok(worst < -45, "FM: struck again, the old one fades [dB]", worst, -45); }
+    /* 6 knobs thrown about while a tone sounds */
+    { Rig g; dry(g); g.p(FM, E1) = 0; g.p(FM, E3) = 0; g.p(FM, E4) = 1; g.p(FM, F4) = 1; g.p(FM, E6) = 0; g.e->hit(FM, 1); g.run(.3); const int a = (int)g.l.size(); g.run(1.0, 480, [&](int) { g.p(FM, LEVEL) = .3f + .6f * rn.uni(); g.p(FM, PAN) = rn.uni(); g.p(FM, F5) = .4f + .6f * rn.uni(); g.p(FM, HALL) = rn.uni(); g.p(FM, DLY) = rn.uni(); g.p(FM, OPT) = (float)(rn.next() % 3) * .5f; g.e->par[gp(MASTER)] = .5f + .4f * rn.uni(); g.e->par[gp(MASS)] = rn.uni(); g.e->par[gp(HSIZE)] = rn.uni(); g.e->par[gp(DTIME)] = (float)(rn.next() % 3) * .5f; g.e->par[gp(DFEED)] = rn.uni(); });
+      const double v = dB(hf(g.l, a, a + 40000, g.sr) / pk(g.l)); ok(v < -45, "knobs thrown about: no crackle [dB]", v, -45); }
+    /* 7 mute, solo and start/stop in the middle of a tone */
+    { Rig g; dry(g); g.p(FM, E1) = 0; g.p(FM, E3) = 0; g.p(FM, E4) = 1; g.p(FM, F4) = 1; g.p(FM, E6) = 0; g.e->hit(FM, 1); g.run(.3); const int a = (int)g.l.size(); for (int i = 0; i < 10; ++i) { g.p(FM, MUTE) = (i & 1) ? 0.0f : 1.0f; g.run(.05); } const double v = dB(hf(g.l, a, a + 20000, g.sr) / pk(g.l)); ok(v < -45, "mute: no click [dB]", v, -45); }
+    /* 8 anything goes: finite, below the ceiling, three rates, odd blocks */
+    { float m = 0; bool fin = true; const float rates[3] = {44100, 48000, 96000}; for (int i = 0; i < 90; ++i) { Rig g(rates[i % 3], i % 3); for (int k = 0; k < NP; ++k) if (k != gp(SAFE)) g.e->par[k] = rn.uni(); g.e->par[gp(SAFE)] = 1; for (int t = 0; t < NTR; ++t) g.p(t, MUTE) = g.p(t, SOLO) = 0; g.e->reset(); g.e->playing = true; g.e->curPat = 2; g.e->bpm = 90 + 100 * rn.uni(); g.run(1.5, 1 + (int)(rn.next() % 700)); for (float x : g.l) { fin &= std::isfinite(x); m = std::max(m, std::fabs(x)); } } ok(fin && m <= .7085f, "90 random machines: finite, never above -3 dBFS", m, .708); }
+    /* 9 the sequencer */
+    { Rig g; auto &p = g.e->proj.pat[0]; p.clear(); p.len = 12; p.s[FM][3].vel = 100; p.s[FM][3].rat = 3; p.s[PERC][5].vel = 100; p.s[PERC][5].prob = 0; p.s[SNARE][11].vel = 100; g.e->playing = true; g.run(60.0 / 127 / 4 * 36 - .001); ok(g.e->hits[FM] == 9 && g.e->hits[PERC] == 0 && g.e->hits[SNARE] == 3, "length 12, ratchet 3, chance 0", (double)g.e->hits[FM], 9); }
+    { Rig g(48000, 0); g.e->songMode = true; g.e->playing = true; g.e->locate(0); const double bar = 240.0 / 127; g.run(bar * 2); const int s0 = (int)g.e->hits[SNARE].load(), k0 = (int)g.e->hits[KICK].load(); g.e->locate(64 * 16.0); g.run(bar * 2); ok(s0 == 0 && k0 == 8 && g.e->hits[KICK] == 8, "the song's parts mute their tracks", k0, (double)g.e->hits[KICK]); }
+    { Rig g; auto &p = g.e->proj.pat[0]; p.clear(); p.s[FM][0].vel = p.s[FM][8].vel = 100; p.lock[FM][LEVEL][8] = 0; p.lock[FM][LEVEL][9] = 0; g.p(FM, E4) = 0; g.p(FM, HALL) = 0; g.p(KICK, F8) = 0; g.e->reset(); g.e->playing = true; g.run(1.05); float a = 0, b = 0; for (int i = 0; i < 4800; ++i) a = std::max(a, std::fabs(g.l[(size_t)i])); const int o = (int)(8 * 60.0 / 127 / 4 * 48000) + 1500; for (int i = 0; i < 1500; ++i) b = std::max(b, std::fabs(g.l[(size_t)(o + i)])); ok(b < a * .08f, "a lock on LEVEL silences its step", b, a); }
+    /* 9b jumping between parts with the same pattern must sound exactly like not jumping: no hit lost, doubled or late */
+    for (int bad1 = 0; bad1 < 2; ++bad1) { Rig g(48000, 0), w(48000, 0); for (Rig *x : {&g, &w}) { auto &pj = x->e->proj; pj.song.parts.assign(4, Part()); auto &q = pj.pat[0]; q.clear(); q.len = 16; for (int t = 0; t < NTR; ++t) for (int i = 0; i < 16; ++i) if ((i + t) % 3 == 0) { q.s[t][i].vel = 100; q.s[t][i].prob = 100; q.s[t][i].rat = (uint8_t)(1 + (i + t) % 4); } x->e->par[gp(SWING)] = .8f; x->e->par[gp(FILL)] = 0; x->e->reset(); x->e->songMode = x->e->playing = true; }
+      const int go[8] = {2, 1, 3, 0, 0, 3, 1, 2}; int k = 0; for (int i = 0; i < 400; ++i) { if (i % 7 == 3) { const double to = 256.0 * go[k++ % 8]; if (bad1) g.e->locate(to + std::fmod(g.e->pos, 128.0)); else g.e->jump(to); } g.run(.0137); w.run(.0137); }
+      double d = 0; for (size_t i = 0; i < g.l.size(); ++i) d = std::max(d, (double)std::fabs(g.l[i] - w.l[i])); int h = 0; for (int t = 0; t < NTR; ++t) h += std::abs((int)g.e->hits[t].load() - (int)w.e->hits[t].load());
+      if (bad1) ok(h > 0, "(counter-check: the plain way loses hits)", h, 1); else ok(h == 0 && d < 1e-3, "57 jumps between parts: every hit there, the sound the same", h, d); }
+    /* 10 quiet when nothing plays */
+    { Rig g(48000, 0); g.e->playing = true; g.run(1); g.e->playing = false; g.run(14); float m = 0; for (size_t i = g.l.size() - 4800; i < g.l.size(); ++i) m = std::max(m, std::fabs(g.l[i])); ok(m < 1e-4, "stopped: silence", m, 1e-4); }
+    printf(bad ? "%d FAILED\n" : "all fine\n", bad); return bad ? 1 : 0;
+}
