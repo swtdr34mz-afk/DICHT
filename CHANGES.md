@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.1
 - DICHT and D4WN play together: load it on the BEAT track and its whole song stands in the BEAT view, part by part. Change a step there or on the panel, both show the same, and nothing plays twice (needs the D4WN update from today)
 - Automation, ratchets and SWING still come from DICHT when BEAT plays it
 - DAWLESS | DAW is a switch on the panel now. DAWLESS: DICHT plays its own patterns. DAW: its sequencer is quiet and notes from the DAW play it
