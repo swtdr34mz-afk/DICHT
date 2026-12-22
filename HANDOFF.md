@@ -1,6 +1,6 @@
 # DICHT – Handoff
 
-**Stand 22.12.2026:** Konzept und Klangprototyp. Noch kein Plugin-Code. Konzept noch nicht abgenommen.
+**Stand 22.12.2026:** Erste Version gebaut (Branch `v1`, PR mit `test` + `hold`). Klang, Look und Spuren sind abgenommen; es fehlt der Hoertest der echten Version.
 
 ## Idee
 Drum Machine, mit der man allein einen kompletten Techno-Track baut: dunkel, hart, massiv, Underground/Minimal. Kein Acid, kein Trance, kein Mainstream. Eigene Idee ohne Hardware-Vorbild.
@@ -45,9 +45,14 @@ Wunsch: wie die FM-Spur in DRUMFRUIT INSECT, aber moderner, tief, sofort gut, vi
 - 1000 Zufallsstellungen: staerkster Ton in der Tonart 100 % (altes Prinzip 25 %), Hoehenanteil ueber 4 kHz bei 95 % der Klaenge unter -32 dB.
 - Pegelausgleich im Prototyp gemessen; im Plugin als feste Tabelle einmessen, nicht nachregeln. DRIFT ist im Prototyp noch nicht enthalten.
 
-## Offen
-- Spuren-Idee oben bestaetigen lassen
-- Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen)
+## Aufbau
+- `dsp/Params.*` Parameter, Texte, Pattern/Song, Kits. `dsp/Engine.*` Klang + Sequencer, ohne JUCE.
+- `src/PluginProcessor.*` Host, Undo, State, Export. `src/PluginEditor.*` ein Bild (1672 x 1240): `scene()` zeichnet und merkt sich zugleich die Klickflaechen.
+- Hausregel NICHTS KNACKT (gemeldet 22.12.: das Pumpen sprang in 1 Sample herunter und knackte auf ausklingenden Toenen). `tests/engine_tests.cpp` prueft Anschlag, Pumpen, Neuanschlag, Regler, Mute; Gegenprobe mit hartem Pumpen schlaegt an.
+- `tools/snapshot.cpp` (DichtShot): alle Ansichten als Bild, Ueberlappungen, Klickraender, jeder Step und Regler, State, Undo, Export.
 
-## Naechster Schritt
-Ablaeufe (build, automerge, auto-release) auf main, dann Arbeits-Branch: Kick-Engine B in C++, restliche Spuren, Sequencer, GUI. Erste Testversion nur Windows.
+## Offen
+- Hoertest der Windows-Version, danach `hold` und `test` abnehmen
+- Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen), sonst startet das automatische Mergen/Releasen nicht sicher
+- Section Zoom, Handbuch (`tools/manuals`), Homepage-Karte: vor dem Release
+- Nicht geprueft: echte DAWs, Mac
