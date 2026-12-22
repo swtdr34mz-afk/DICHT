@@ -17,16 +17,19 @@ Drum Machine, mit der man allein einen kompletten Techno-Track baut: dunkel, har
 
 ## Kick-Richtung (22.12.2026)
 Wunsch: tiefer und fetter als die Referenzen, "als haette sie ein Riese eingespielt". Drei Varianten in `docs/klang/prototype.py` (Aufruf mit A, B oder C):
-Endton 36 / 33 / 30.9 Hz, 20-45 Hz +5.7 / +7.4 / +8.0 dB gegenueber der ersten Kick (gleicher Spitzenpegel). Schichten: Koerper, Sub-Nachschub, Aufprall, Raum. Auswahl steht aus.
+Endton 36 / 33 / 30.9 Hz, 20-45 Hz +5.7 / +7.4 / +8.0 dB gegenueber der ersten Kick (gleicher Spitzenpegel). Schichten: Koerper, Sub-Nachschub, Aufprall, Raum. **Gewaehlt: B (33 Hz).** Im Plugin ein Regler GIANT: DRY - A - B - C.
 
 ## Vorschlag
 - 8 Spuren: KICK, RUMBLE, DRONE, HAT, METAL, PERC, STAB, NOISE. RUMBLE wird aus der Kick erzeugt.
 - Ansichten: SEQ | SOUND | MIX (SEQ enthaelt PATTERN und SONG)
 - MASS (Master-Druck), PUMP (gemeinsames Ducking), Gehoerschutz fest drin, Hoehen gedeckelt
 
+## GUI-Vorschau (22.12.2026)
+`docs/gui/`: SEQ, SOUND, MIX in kaltem Roehrenlicht, dazu SEQ in Rot als Alternative. Gezeichnet mit `preview.js` (Canvas, 1600 x 940), Masse direkt fuer das Plugin nutzbar. Schrift: Barlow Semi Condensed.
+
 ## Offen
-- Konzept, Look und Umfang abnehmen lassen
-- danach: Ablaeufe (build, automerge, auto-release) zuerst auf main, dann Arbeits-Branch
+- Leuchtfarbe (Roehrenlicht oder Rot) und Aufteilung der Ansichten abnehmen lassen
+- Default branch im Repo von `konzept` auf `main` stellen (nur in den GitHub-Einstellungen moeglich)
 
 ## Naechster Schritt
-GUI-Vorschau der drei Ansichten als Bild, parallel Kick-Engine in C++.
+Ablaeufe (build, automerge, auto-release) auf main, dann Arbeits-Branch: Kick-Engine B in C++, restliche Spuren, Sequencer, GUI. Erste Testversion nur Windows.
