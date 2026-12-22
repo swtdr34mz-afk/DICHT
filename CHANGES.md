@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- KICK: TUNE changes only the kick. Before, it moved FM and PERC along
+- KEY on the FM sound page: the arrows set the key of FM and of PERC's tones. Old projects keep their key
+- KICK: automation drawn for TUNE is played now
 
 ## 1.2
 - KICK: TUNE moves the whole kick now, from the punch to the tail. Before, only the deepest part moved, and on most speakers that was hard to hear

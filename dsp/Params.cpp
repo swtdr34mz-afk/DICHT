@@ -54,15 +54,16 @@ static std::vector<Info> make()
             if (t == OPENHH && p == CHOKE) i.def = 1;
             i.name = std::string(TRACK[t]) + " " + (p == OPT && t != KICK ? "FILTER TYPE" : i.label);
         }
-    static const char *const GID[NGP] = {"swing", "fill", "punch", "pump", "mass", "glue", "master", "hall_size", "hall_decay", "delay_feed", "dark", "delay_width", "delay_dirt", "delay_time", "room", "safe", "tempo"};
-    static const char *const GL[NGP] = {"SWING", "FILL", "PUNCH", "PUMP", "MASS", "GLUE", "LEVEL", "SIZE", "DECAY", "FEED", "DARK", "WIDTH", "DIRT", "DELAY TIME", "ROOM", "SAFE", "TEMPO"};
-    static const float GD[NGP] = {.16f, 0, .5f, .6f, .5f, .4f, .86f, .6f, .5f, .5f, .6f, .5f, .3f, .5f, 1, 1, 0};
+    static const char *const GID[NGP] = {"swing", "fill", "punch", "pump", "mass", "glue", "master", "hall_size", "hall_decay", "delay_feed", "dark", "delay_width", "delay_dirt", "delay_time", "room", "safe", "tempo", "key"};
+    static const char *const GL[NGP] = {"SWING", "FILL", "PUNCH", "PUMP", "MASS", "GLUE", "LEVEL", "SIZE", "DECAY", "FEED", "DARK", "WIDTH", "DIRT", "DELAY TIME", "ROOM", "SAFE", "TEMPO", "KEY"};
+    static const float GD[NGP] = {.16f, 0, .5f, .6f, .5f, .4f, .86f, .6f, .5f, .5f, .6f, .5f, .3f, .5f, 1, 1, 0, .25f};
     for (int g = 0; g < NGP; ++g) {
         auto &i = v[(size_t)gp(g)];
         i.id = GID[g]; i.label = GL[g]; i.def = GD[g];
         i.name = std::string(g == MASTER ? "MASTER " : g == HSIZE || g == HDECAY ? "HALL " : g == DFEED || g == DWIDTH || g == DDIRT ? "DELAY " : g == ROOM ? "HALL " : g == DARK ? "FX " : "") + GL[g];
         if (g == DTIME || g == ROOM) i.steps = 3;
         if (g == SAFE) i.steps = 2;
+        if (g == KEY) i.steps = 13;   /* A up to A, as the kick's TUNE */
         if (g == TEMPO) i.def = bpmTo(127.0f);
     }
     return v;
@@ -78,6 +79,7 @@ std::string text(int p, float v, const float *all)
         switch (p - gp(0)) {
         case SWING: return f("%.0f %%", 50.0 + 25.0 * v);
         case FILL: return pc == 0 ? "OFF" : f("%.0f %%", pc);
+        case KEY: return std::string(NOTE[(9 + (int)std::lround(v * 12.0f)) % 12]) + " MIN";
         case TEMPO: return f("%.1f", bpmOf(v));
         case DTIME: return choice(v, 3) == 0 ? "1/8" : choice(v, 3) == 1 ? "3/16" : "1/4";
         case ROOM: return choice(v, 3) == 0 ? "CLUB" : choice(v, 3) == 1 ? "HALL" : "BUNKER";
@@ -90,7 +92,7 @@ std::string text(int p, float v, const float *all)
     const int t = p / NTP, k = p % NTP;
     auto ms = [&](double s) { return s < 1.0 ? f("%.0f ms", s * 1000.0) : f("%.1f s", s); };
     auto note = [&](int semi) { return std::string(NOTE[((semi % 12) + 12) % 12]) + std::to_string((semi + 1200) / 12 - 100 - 1); };   /* MIDI note */
-    const int kickSemi = all ? (int)std::lround(all[tp(KICK, E2)] * 12.0f) : 3;
+    const int keySemi = all ? (int)std::lround(all[gp(KEY)] * 12.0f) : 3;
     switch (k) {
     case LEVEL: return v < .002f ? "-inf" : f("%.1f dB", 20.0 * std::log10((double)levelGain(v)));
     case PAN: { const int x = (int)std::lround((v - .5f) * 200.0f); return x == 0 ? "C" : (x < 0 ? "L" : "R") + std::to_string(std::abs(x)); }
@@ -117,7 +119,7 @@ std::string text(int p, float v, const float *all)
     case F4: return f("x %.2f", std::pow(4.0, (v - .5) * 2.0));
     case F5: { const double hz = 40.0 * std::pow(450.0, (double)v); return hz < 1000 ? f("%.0f Hz", hz) : f("%.1f kHz", hz * .001); }
     case E1: if (t == FM) return SPOT[std::clamp((int)std::lround(v * 11.0f), 0, 11)]; break;
-    case E2: if (t == FM) { static const int SC[5] = {0, 3, 5, 7, 10}; const int d = (int)std::lround(v * 14.0f); return note(21 + kickSemi + 12 + 12 * (d / 5) + SC[d % 5]); } break;
+    case E2: if (t == FM) { static const int SC[5] = {0, 3, 5, 7, 10}; const int d = (int)std::lround(v * 14.0f); return note(21 + keySemi + 12 + 12 * (d / 5) + SC[d % 5]); } break;
     case E4: if (t == FM) return ms(.05 * std::pow(16.0, (double)v)); break;
     default: break;
     }

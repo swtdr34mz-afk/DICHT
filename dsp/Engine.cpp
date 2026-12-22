@@ -218,7 +218,8 @@ float Engine::eff(int t, int p) const
     if (s >= 0 && lockable(p)) { const float l = proj.pat[ch[t].pn].lock[t][p][s]; if (!std::isnan(l)) return l; }
     return par[tp(t, p)];
 }
-float Engine::kickHz() const { return 27.5f * std::pow(2.0f, std::round(par[tp(KICK, E2)] * 12.0f) / 12.0f); }
+static float rootHz(float v) { return 27.5f * std::pow(2.0f, std::round(v * 12.0f) / 12.0f); }
+float Engine::keyHz() const { return rootHz(par[gp(KEY)]); }
 
 void Engine::strike(int t, int step, float vel, int note)
 {
@@ -229,7 +230,7 @@ void Engine::strike(int t, int step, float vel, int note)
     old.dFade = -1.0f / (.006f * c.sr);                       /* the one before fades out under the new one */
     h.cur ^= 1; auto &s = h.s[(size_t)h.cur];
     s.fade = 1; s.dFade = 0; s.k.on = s.f.on = s.d.on = false;
-    const float hz = kickHz();
+    const float hz = t == KICK ? rootHz(e[E2]) : keyHz();      /* the kick's own note, with its automation; all others: KEY */
     if (t == KICK) { s.k.start(c, e, vel, hz); duckN = 0; duckFrom = duck; }
     else if (t == FM) {
         int deg = (int)std::lround(e[E2] * 14.0f) + (int)std::lround((e[F1] - .5f) * 10.0f);
