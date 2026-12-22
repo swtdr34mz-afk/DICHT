@@ -31,9 +31,15 @@ Vorgabe: eigener Entwurf des Auftraggebers, 1:1 uebernehmen (Schwarz, Weiss, due
 - Idee, noch nicht bestaetigt: RUMBLE sitzt in der Kick; PERC 1/2 haben waehlbare Engines (PERC, METAL, DRONE, STAB, NOISE). Klick auf einen Spurnamen oeffnet SOUND.
 - Vorlage hatte 17 Spalten (13 doppelt), gebaut werden 16.
 
+### Ueberarbeitung (gleicher Tag, Abnahme steht aus)
+Fenster 1672 x 1240, Raender links/rechts exakt 42, Raster in Vierergruppen.
+- Obere fuenf Regler in jeder Ansicht gleich: SWING, FILL, PUNCH, PUMP, MASS. Tempo nur noch im Display.
+- SOUND als vierter Ansichtsschalter. Untere Reihe gehoert immer zur gewaehlten Spur, mit Engine-Wahl (im MIX: Raum und Summe).
+- Strich vor dem Spurnamen: Klick = Mute. Drei Step-Helligkeiten (Anschlag), Position, Wahrscheinlichkeit, Ratchet.
+- Neu: Kit + SAVE in der Titelzeile, Seiten bis 64 Steps, REC, TAP, UNDO/REDO, EXPORT TRACK / STEMS / MIDI, CPU, ? und Ko-fi in der Fussleiste.
+
 ## Offen
 - Spuren-Idee oben bestaetigen lassen
-- Platz fuer ? und Ko-fi festlegen (fehlen in der Vorlage)
 - Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen)
 
 ## Naechster Schritt
