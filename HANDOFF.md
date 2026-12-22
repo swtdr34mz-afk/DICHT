@@ -1,0 +1,28 @@
+# DICHT – Handoff
+
+**Stand 22.12.2026:** Konzept und Klangprototyp. Noch kein Plugin-Code. Konzept noch nicht abgenommen.
+
+## Idee
+Drum Machine, mit der man allein einen kompletten Techno-Track baut: dunkel, hart, massiv, Underground/Minimal. Kein Acid, kein Trance, kein Mainstream. Eigene Idee ohne Hardware-Vorbild.
+
+## Messwerte aus 4 Referenzen (liegen nicht im Repo)
+- 127 BPM, Kick auf jedem Viertel
+- Kick: f(t) = 40 + 233 * exp(-t/27 ms) Hz, Schweller 87 ms, tanh-Drive ca. 3.9. Koerper steht ca. 100 ms voll, dann schneller Abfall. Mono.
+- Pegel je Band relativ zum Gesamtpegel (4 Beispiele): 20-60 Hz ca. -3, 60-120 -6.5, 120-300 -9, 300-1k -14 bis -18, 1-4k -17 bis -35, 4-8k -31 bis -55, 8-16k -38 bis -62 dB
+- Drone um 250-300 Hz mit langsamem Filterlauf bis ca. 2-3 kHz, pumpt gegen die Kick (lauteste Stelle: 16tel direkt vor der Kick)
+- Seitensignal unter 120 Hz ca. -17 bis -20 dB unter der Mitte
+
+## Klangprototyp
+`docs/klang/prototype.py` (numpy/scipy) erzeugt eine 38-s-Probe ohne Samples. Kick (unter 400 Hz, erste 150 ms) korreliert mit den Referenzen zu 0.98.
+
+## Vorschlag
+- 8 Spuren: KICK, RUMBLE, DRONE, HAT, METAL, PERC, STAB, NOISE. RUMBLE wird aus der Kick erzeugt.
+- Ansichten: SEQ | SOUND | MIX (SEQ enthaelt PATTERN und SONG)
+- MASS (Master-Druck), PUMP (gemeinsames Ducking), Gehoerschutz fest drin, Hoehen gedeckelt
+
+## Offen
+- Konzept, Look und Umfang abnehmen lassen
+- danach: Ablaeufe (build, automerge, auto-release) zuerst auf main, dann Arbeits-Branch
+
+## Naechster Schritt
+GUI-Vorschau der drei Ansichten als Bild, parallel Kick-Engine in C++.
