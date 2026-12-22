@@ -47,7 +47,12 @@ public:
     std::atomic<int> curPat{0};
     int shownPattern() const { return songMode.load() && playing() ? patNow.load() : curPat.load(); }
 
-    void setPlay(bool on); bool playing() const { return hostPlaying.load() || internalPlay.load(); }
+    /* PLAY / STOP. A press of SPACE often reaches the DAW as well: then DICHT stopped and the DAW started with the same
+     * press, and it ran on. So: STOP always silences the sequencer, also under a running DAW; a DAW that starts or stops
+     * within half a second of our own press belongs to that press. */
+    void setPlay(bool on); void togglePlay(bool fromKey = false); void playPart(int part);
+    juce::uint32 fakeNow = 0;              /* (the tests' clock) */
+    bool playing() const { return hostPlaying.load() || internalPlay.load(); }
     void locateBar(int bar) { seek.store((double)bar * 16.0); if (!playing()) posNow.store((double)bar * 16.0); }
     void hit(int t, float vel) { pad[t].store(vel); }
     void setTempo(float bpm); void tap();
@@ -72,6 +77,8 @@ public:
     std::atomic<int> changes{0};           /* counts everything that needs a new picture */
 
 private:
+    juce::uint32 now() const { return fakeNow != 0 ? fakeNow : juce::Time::getMillisecondCounter(); }
+    std::atomic<bool> hostRaw{false}, ignoreHost{false}; std::atomic<juce::uint32> userStopAt{0}, userPlayAt{0}, hostStopAt{0}, keyAt{0};
     static BusesProperties buses(); static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     juce::AudioProcessorValueTreeState apvts; std::vector<juce::RangedAudioParameter *> prm; std::vector<std::atomic<float> *> raw;
     dt::Project pr; juce::SpinLock lock; uint32_t dirty = 0; bool songDirty = false;

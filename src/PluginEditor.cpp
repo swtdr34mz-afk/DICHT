@@ -75,6 +75,7 @@ void Face::paint(juce::Graphics &gr)
 void Face::scene()
 {
     selPart = juce::jlimit(0, juce::jmax(0, (int)pr.project().song.parts.size() - 1), selPart);
+    if (!pr.songMode.load() && view() != 2 && !pr.project().song.parts.empty()) { const auto &v = pr.project().song.parts; const int c = pr.curPat.load(); if (v[(size_t)selPart].pat != c) for (int i = 0; i < (int)v.size(); ++i) if (v[(size_t)i].pat == c) { selPart = i; break; } }   /* the part of the pattern that loops lights up */
     head(); switch (view()) { case 0: viewPattern(); break; case 1: viewSound(); break; case 2: viewSong(); break; default: viewMix(); break; }
     for (float y : {294.5f, 736.0f, 848.0f, 1016.0f, 1196.0f}) hline(y);
     lane(); song(); foot(); util();
@@ -174,18 +175,18 @@ void Face::song()
 {
     const auto &S = pr.project().song; const int tot = S.blocks(), bars = S.bars(); const double bpm = pr.bpm(); auto mmss = [&](double b) { const int s = (int)(b * 240.0 / bpm); return juce::String(s / 60) + ":" + two(s % 60); };
     const double bar = bars > 0 ? std::fmod(pr.posNow.load() / 16.0, (double)bars) : 0; const bool sm = pr.songMode.load(); T("SONG", ML, 877, {23.5f}); T(mmss(sm ? bar : bars), 204, 877, {18, 1.4f, 'r', LO});
-    const R b(ML, 896, 162, 34); if (sm) { glow(b, .5f, 8); rc(ML, 896, 162, 34, 0xff191919); frameR(b, 0xffd8d8d8, 1.6f); } else frameR(b, 0xff3a3a3a); led(ML + 20, 913, sm, 11); T("PLAY SONG", ML + 38, 913, {19, 1, 'l', sm ? WH : 0xffbcbcbc}); zone(b, BTN, -1, -1, [this](auto &) { pr.songMode = !pr.songMode.load(); if (!pr.songMode.load()) pr.curPat = pr.patNow.load(); }, "PLAY SONG");
+    const R b(ML, 896, 162, 34); if (sm) { glow(b, .5f, 8); rc(ML, 896, 162, 34, 0xff191919); frameR(b, 0xffd8d8d8, 1.6f); } else frameR(b, 0xff3a3a3a); led(ML + 20, 913, sm, 11); T("PLAY SONG", ML + 38, 913, {19, 1, 'l', sm ? WH : 0xffbcbcbc}); zone(b, BTN, -1, -1, [this](auto &) { const bool was = pr.songMode.load(); if (was) { const auto &q = pr.project().song; const int n = q.blocks(); int in = 0; if (n > 0) { selPart = juce::jmax(0, q.at((int)((long)(pr.posNow.load() / 128.0) % n), in)); pr.curPat = q.parts[(size_t)selPart].pat; } } pr.songMode = !was; }, "PLAY SONG");
     box({ML, 940, 76, 34}, "+PART", [this](auto &) { pr.edit([this](Project &q) { if (q.song.parts.size() >= 32) return; Part p; juce::String("PART " + juce::String(q.song.parts.size() + 1)).copyToUTF8(p.name, sizeof p.name); p.pat = pr.curPat.load(); q.song.parts.insert(q.song.parts.begin() + (q.song.parts.empty() ? 0 : selPart + 1), p); }); if (pr.project().song.parts.size() > 1) ++selPart; });
     box({128, 940, 76, 34}, "COPY", [this](auto &) { if (pr.project().song.parts.empty()) return; pr.edit([this](Project &q) { if (q.song.parts.size() < 32) { const Part p = q.song.parts[(size_t)selPart]; q.song.parts.insert(q.song.parts.begin() + selPart + 1, p); } }); ++selPart; });
-    T("BAR " + juce::String((int)bar + 1), ML, 994, {18, 1.4f, 'l', LO}); T("OF " + juce::String(bars), 204, 994, {18, 1.4f, 'r', LO}); if (tot == 0) { T("NO PARTS YET: +PART ADDS THE PATTERN YOU HEAR", 262, 932, {20, 1.4f, 'l', LO}); return; }
+    T(sm ? "BAR " + juce::String((int)bar + 1) : juce::String("LOOPS"), ML, 994, {18, 1.4f, 'l', LO}); T(sm ? "OF " + juce::String(bars) : "PAT " + two(pr.curPat.load() + 1), 204, 994, {18, 1.4f, 'r', LO}); if (tot == 0) { T("NO PARTS YET: +PART ADDS THE PATTERN YOU HEAR", 262, 932, {20, 1.4f, 'l', LO}); return; }
     const float U = (MR - 247 + 8) / (float)tot; float x = 247; int blk = 0; const int nowB = (int)(bar / 8.0);
     for (int i = 0; i < (int)S.parts.size(); ++i) {
-        const auto &p = S.parts[(size_t)i]; const float w = (float)p.blocks * U - 8; const bool c = nowB >= blk && nowB < blk + p.blocks, s = i == selPart; const R r(x, 862, w, 141); if (c) glow(r, .4f, 9); rc(x, 862, w, 141, c ? 0xff191919 : 0xff0c0c0c); frameR(r, c ? 0xffdadada : s ? 0xff6a6a6a : 0xff2b2b2b, c ? 1.6f : 1.2f);
+        const auto &p = S.parts[(size_t)i]; const float w = (float)p.blocks * U - 8; const bool c = sm ? nowB >= blk && nowB < blk + p.blocks : i == selPart && p.pat == pr.curPat.load(), s = i == selPart; const R r(x, 862, w, 141); if (c) glow(r, .4f, 9); rc(x, 862, w, 141, c ? 0xff191919 : 0xff0c0c0c); frameR(r, c ? 0xffdadada : s ? 0xff6a6a6a : 0xff2b2b2b, c ? 1.6f : 1.2f);
         const juce::String nm(p.name); const float nw = (float)nm.length() * 12.4f; if (w > nw + 50) T(two(p.pat + 1), x + w - 12, 880, {18, 1.4f, 'r', LO}); if (w > nw + 20) T(nm, x + 12, 880, {20, 1.4f, 'l', c ? WH : 0xffacacac}); else if (w > 44) T(nm.substring(0, juce::jmax(1, (int)((w - 20) / 12.4f))), x + 12, 880, {20, 1.4f, 'l', c ? WH : 0xffacacac});
-        const int n = p.blocks * 2; const float in = w > 60 ? 12.0f : 5.0f, bw = (w - 2 * in + 3) / (float)n; for (int k = 0; k < NTR; ++k) for (int j = 0; j < n; ++j) { const bool on = p.on[j / 2] & (1u << k); const bool past = (blk * 2 + j) < (int)(bar / 4.0); rc(x + in + (float)j * bw, 898 + (float)k * 9.6f, juce::jmax(1.0f, bw - 3), 6, on ? (c ? (past ? 0xff8a8a8a : 0xffd2d2d2) : past ? 0xff4a4a4a : 0xff666666) : 0xff161616); }
+        const int n = p.blocks * 2; const float in = w > 60 ? 12.0f : 5.0f, bw = (w - 2 * in + 3) / (float)n; for (int k = 0; k < NTR; ++k) for (int j = 0; j < n; ++j) { const bool on = p.on[j / 2] & (1u << k); const bool past = sm && (blk * 2 + j) < (int)(bar / 4.0); rc(x + in + (float)j * bw, 898 + (float)k * 9.6f, juce::jmax(1.0f, bw - 3), 6, on ? (c ? (past ? 0xff8a8a8a : 0xffd2d2d2) : past ? 0xff4a4a4a : 0xff666666) : 0xff161616); }
         if (w > 90) T(juce::String(p.blocks * 8) + " BARS", x + 12, 989, {17, 1.4f, 'l', LO}); zone(r, PART, i, blk, {}, "PART"); x += w + 8; blk += p.blocks;
     }
-    const float X = 247 + (float)(bar / 8.0) * U; glow({X, 893, 2.2f, 82}, .7f, 5); rc(X, 893, 2.2f, 82, WH);
+    if (!sm) return; const float X = 247 + (float)(bar / 8.0) * U; glow({X, 893, 2.2f, 82}, .7f, 5); rc(X, 893, 2.2f, 82, WH);
 }
 void Face::foot()
 {
@@ -201,7 +202,7 @@ void Face::foot()
     const int PM[8] = {gp(HSIZE), gp(HDECAY), gp(DFEED), gp(DARK), gp(DWIDTH), gp(DDIRT), gp(GLUE), gp(MASTER)}, PT[8] = {F1, F2, F3, F4, F5, F6, kick ? (int)F7 : (int)HALL, kick ? (int)F8 : (int)DLY}; for (int i = 0; i < 8; ++i) K(X[i], 1097, 31, mix ? PM[i] : tp(t, PT[i]));
     const int op = mix ? gp(DTIME) : tp(t, OPT); for (int i = 0; i < 3; ++i) { const float y = 1070 + (float)i * 33; const bool on = choice(pr.value(op), 3) == i; led(1040, y, on, 15); T(pr.textFor(op, (float)i / 2), 1060, y, {19.5f, 1.4f, 'l', on ? WH : 0xff9c9c9c}); zone({1028, y - 16, 116, 32}, BTN, op, -1, [this, op, i](auto &) { pr.setValue(op, (float)i / 2); }); }
     vline(1424, 1036, 1176); const bool pl = pr.playing(); const R r(1450, 1050, 180, 68); if (pl) { glow(r, .5f, 9); rc(1450, 1050, 180, 68, 0xff191919); frameR(r, 0xffd8d8d8, 1.6f); glow({1494, 1078, 12, 12}, .7f, 8); } else frameR(r, 0xff4a4a4a, 1.4f);
-    if (pl && !pr.hostPlaying.load()) { rc(1489, 1074, 20, 20, WH); T("STOP", 1524, 1084, {25, 2, 'l', WH}); } else { tri(1500, 1084, 11, .9f, pl ? WH : HI); T("PLAY", 1524, 1084, {25, 2, 'l', pl ? WH : HI}); } zone(r, BTN, -1, -1, [this](auto &) { if (!pr.hostPlaying.load()) pr.setPlay(!pr.internalPlay.load()); });
+    if (pl) { rc(1489, 1074, 20, 20, WH); T("STOP", 1524, 1084, {25, 2, 'l', WH}); } else { tri(1500, 1084, 11, .9f, pl ? WH : HI); T("PLAY", 1524, 1084, {25, 2, 'l', pl ? WH : HI}); } zone(r, BTN, -1, -1, [this](auto &) { pr.togglePlay(); }, pl ? "STOP" : "PLAY");
     box({1450, 1132, 84, 34}, "REC", [this](auto &) { pr.rec = !pr.rec.load(); if (pr.rec.load() && pr.songMode.load()) { pr.songMode = false; message("REC PLAYS INTO THE PATTERN"); } }, pr.rec.load()); box({1546, 1132, 84, 34}, "TAP", [this](auto &) { pr.tap(); });
 }
 void Face::util()
@@ -230,7 +231,7 @@ void Face::mouseDown(const juce::MouseEvent &e)
     case LANE: if (menu) { setLane(drag.a, std::numeric_limits<float>::quiet_NaN(), true); painting = true; dragVel = -1; } else { dragVel = 0; setLane(drag.a, 1.0f - (p.y - 755) / 78.0f, true); } break;
     case CELL: { int in = 0; const auto &S = pr.project().song; const int i = S.at(drag.b, in); if (i < 0) break; selPart = i; if (menu) { dragging = false; partMenu(i); break; } paintTo = S.parts[(size_t)i].on[in] & (1u << drag.a) ? 0 : 1; setCell(drag.a, drag.b, paintTo != 0, true); break; }
     case NAME: dragging = false; pr.sel = drag.a; if (!pr.playing() && !menu) pr.hit(drag.a, .9f); else if (pr.rec.load() && !menu) pr.hit(drag.a, .9f); break;
-    case PART: dragging = false; selPart = drag.a; if (menu) partMenu(drag.a); else if (!pr.hostPlaying.load()) { const auto &q = pr.project().song.parts[(size_t)drag.a]; const float u = juce::jlimit(0.0f, .999f, (p.x - drag.r.getX()) / drag.r.getWidth()); pr.locateBar((drag.b + (int)(u * (float)q.blocks)) * 8); pr.curPat = q.pat; } break;
+    case PART: dragging = false; selPart = drag.a; if (menu) partMenu(drag.a); else pr.playPart(drag.a); break;
     case TEMPO: dragV = (float)pr.bpm(); break;
     }
     repaint();
@@ -270,7 +271,7 @@ void Face::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetai
 void Face::mouseMove(const juce::MouseEvent &e) { const Zone *z = at(pos(e)); setMouseCursor(z == nullptr ? juce::MouseCursor::NormalCursor : z->k == KNOB || z->k == TEMPO ? juce::MouseCursor::UpDownResizeCursor : z->k == FADER || z->k == SPOTS ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::PointingHandCursor); }
 bool Face::keyPressed(const juce::KeyPress &k)
 {
-    const auto c = juce::ModifierKeys::commandModifier; if (k == juce::KeyPress::spaceKey) { if (!pr.hostPlaying.load()) pr.setPlay(!pr.internalPlay.load()); return true; }
+    const auto c = juce::ModifierKeys::commandModifier; if (k == juce::KeyPress::spaceKey) { pr.togglePlay(true); return true; }
     if (k == juce::KeyPress('z', c, 0)) return pr.undo(); if (k == juce::KeyPress('y', c, 0) || k == juce::KeyPress('z', c | juce::ModifierKeys::shiftModifier, 0)) return pr.redo();
     const int n = (int)k.getTextCharacter() - '1'; if (!k.getModifiers().isCommandDown() && n >= 0 && n < NTR) { pr.sel = n; pr.hit(n, .9f); return true; } return false;
 }

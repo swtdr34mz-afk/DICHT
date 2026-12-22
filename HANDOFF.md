@@ -50,6 +50,8 @@ Wunsch: wie die FM-Spur in DRUMFRUIT INSECT, aber moderner, tief, sofort gut, vi
 - `src/PluginProcessor.*` Host, Undo, State, Export. `src/PluginEditor.*` ein Bild (1672 x 1240): `scene()` zeichnet und merkt sich zugleich die Klickflaechen.
 - Hausregel NICHTS KNACKT (gemeldet 22.12.: das Pumpen sprang in 1 Sample herunter und knackte auf ausklingenden Toenen). `tests/engine_tests.cpp` prueft Anschlag, Pumpen, Neuanschlag, Regler, Mute; Gegenprobe mit hartem Pumpen schlaegt an.
 - Zweites Knacken (gemeldet 22.12., FM-Hoerprobe ab Sekunde 4 = WOOD): die FM-Modulation war im ersten Moment voll offen und nach 20 ms weg, ein Tick bei 1-5 kHz. Der erste Test hoerte nur ueber 6 kHz hin. Jetzt oeffnet sie ueber 14 ms und faellt nie schneller als 40 ms; WOOD, KNOCK, RUST, CHAIN neu abgestimmt (die Tabelle in `docs/klang/fm_prototype.py` ist damit ueberholt). Eigener Tick-Test.
+- PLAY/STOP: die Leertaste erreicht oft auch die DAW (gemeldet 22.12.: DICHT stoppte, lief aber weiter). Regeln stehen in `PluginProcessor.h` bei `setPlay`; vier nachgestellte Faelle in DichtShot.
+- Klick auf einen Songteil spielt ihn: mit PLAY SONG weiter im Song ab dort, ohne laeuft sein Pattern im Kreis.
 - `tools/snapshot.cpp` (DichtShot): alle Ansichten als Bild, Ueberlappungen, Klickraender, jeder Step und Regler, State, Undo, Export.
 
 ## Offen

@@ -57,6 +57,12 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
         if (hostRuns) if (auto q = po->getPpqPosition()) ppq = *q;
     }
     if (wrapperType == wrapperType_Standalone) { hostRuns = false; tempo = bpmOf(engine.par[gp(TEMPO)]); }
+    {
+        const auto t = now(); const bool was = hostRaw.load();
+        if (hostRuns && !was) { if (t - userStopAt.load() < 500) ignoreHost = true; else internalPlay = false; }                     /* the DAW starts: it leads - unless our STOP was the same press */
+        if (!hostRuns && was) { if (!ignoreHost.load()) hostStopAt = t; ignoreHost = false; if (t - userPlayAt.load() >= 500) internalPlay = false; }        /* the DAW stops: all stops - unless our PLAY was the same press */
+        hostRaw = hostRuns; hostRuns = hostRuns && !ignoreHost.load();
+    }
     hostPlaying = hostRuns; bpmNow = tempo; engine.bpm = tempo;
     const bool run = hostRuns || internalPlay.load();
     engine.songMode = songMode.load() && !engine.proj.song.parts.empty(); engine.curPat = curPat.load(); engine.seqMute = dawMode.load();
@@ -96,7 +102,24 @@ void DtProcessor::tap()
     const double now = juce::Time::getMillisecondCounterHiRes(); if (!taps.empty() && now - taps.back() > 1500) taps.clear(); taps.push_back(now); if (taps.size() > 6) taps.erase(taps.begin());
     if (taps.size() >= 3) setTempo((float)(60000.0 * (double)(taps.size() - 1) / (taps.back() - taps.front())));
 }
-void DtProcessor::setPlay(bool on) { if (on && !songMode.load()) posNow = 0.0; internalPlay = on; ++changes; }
+void DtProcessor::setPlay(bool on)
+{
+    if (on) { if (!playing() && !songMode.load()) posNow = 0.0; userPlayAt = now(); userStopAt = now() - 10000; ignoreHost = false; if (!hostRaw.load() || !playing()) internalPlay = true; }
+    else { userStopAt = now(); internalPlay = false; if (hostRaw.load()) ignoreHost = true; hostPlaying = false; }
+    ++changes;
+}
+void DtProcessor::togglePlay(bool fromKey)
+{
+    const auto t = now(); if (fromKey) { if (t - keyAt.load() < 150) return; keyAt = t; }      /* some hosts deliver a key twice */
+    if (playing()) setPlay(false); else if (fromKey && t - hostStopAt.load() < 400) return;      /* the DAW was quicker: it has just stopped with this very press */ else setPlay(true);
+}
+void DtProcessor::playPart(int i)
+{
+    if (i < 0 || i >= (int)pr.song.parts.size()) return; curPat = pr.song.parts[(size_t)i].pat;
+    if (songMode.load()) { int b = 0; for (int k = 0; k < i; ++k) b += pr.song.parts[(size_t)k].blocks; if (!hostPlaying.load()) locateBar(b * 8); }
+    if (!playing()) { const double at = posNow.load(); setPlay(true); if (songMode.load()) posNow = at; }
+    ++changes;
+}
 
 /* ---- editing */
 DtProcessor::Snap DtProcessor::diff(const Project &a, const Project &b) const
