@@ -54,6 +54,7 @@ Wunsch: wie die FM-Spur in DRUMFRUIT INSECT, aber moderner, tief, sofort gut, vi
 - PLAY nach STOP beginnt wieder bei der 1 (Song und Pattern); nur eine im Stand gewaehlte Stelle zaehlt, einmal. Fuehrt die DAW, gilt deren Position.
 - Wechsel waehrend es laeuft: das neue Pattern uebernimmt an derselben Stelle (`Engine::jump`, gleiche Stelle im 8-Takt-Block), es faengt nicht bei der 1 an.
 - Klick auf einen Songteil spielt ihn: mit PLAY SONG weiter im Song ab dort, ohne laeuft sein Pattern im Kreis.
+- KEY (ab 1.3): Grundton von FM und PERC. TUNE der Kick bewegt nur die Kick (Wunsch 23.12.). Alte Projekte ohne KEY uebernehmen den Kick-Ton.
 - `tools/knob_audit.cpp`: dreht jeden Klangregler jeder Spur und Engine links/Mitte/rechts und misst, ob man es hoert (laeuft in der CI, `knob_audit 1.5`). Regel: Mitte = Klang der Werkskits, rechte Haelfte muss deutlich wirken (`up()` in Engine.cpp).
 - `tools/snapshot.cpp` (DichtShot): alle Ansichten als Bild, Ueberlappungen, Klickraender, jeder Step und Regler, State, Undo, Export.
 

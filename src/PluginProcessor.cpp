@@ -101,7 +101,7 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
 }
 
 /* ---- parameters */
-juce::String DtProcessor::textFor(int p, float v) const { float q[NP] = {}; q[tp(KICK, E2)] = value(tp(KICK, E2)); return text(p, v, q); }
+juce::String DtProcessor::textFor(int p, float v) const { float q[NP] = {}; q[gp(KEY)] = value(gp(KEY)); return text(p, v, q); }
 void DtProcessor::setValue(int p, float v) { auto *x = param(p); if (x == nullptr) return; swtd::gestureBegin(x); x->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, v)); swtd::gestureEnd(x); ++changes; }
 void DtProcessor::setTempo(float b) { setValue(gp(TEMPO), bpmTo(juce::jlimit(60.0f, 200.0f, b))); ownTempo = true; }
 void DtProcessor::tap()
@@ -252,7 +252,7 @@ void DtProcessor::load(const juce::ValueTree &v, bool kitOnly)
 {
     if (!v.hasType("DICHTSTATE")) return;
     const auto q = v.getChildWithName("PARAMS");
-    for (int p = 0; p < NP; ++p) if (prm[(size_t)p] != nullptr) { const juce::Identifier id{juce::String(info(p).id)}; const float x = q.hasProperty(id) ? (float)q[id] : info(p).def; prm[(size_t)p]->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, x)); }
+    for (int p = 0; p < NP; ++p) if (prm[(size_t)p] != nullptr) { const juce::Identifier id{juce::String(info(p).id)}; const float x = q.hasProperty(id) ? (float)q[id] : p == gp(KEY) ? (float)q.getProperty(juce::Identifier(juce::String(info(tp(KICK, E2)).id)), info(p).def) /* before 1.3 the kick's TUNE was the key */ : info(p).def; prm[(size_t)p]->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, x)); }
     auto n = std::make_unique<Project>();
     for (const auto &c : v) {
         if (c.hasType("PATTERN")) { const int i = c["n"]; if (i >= 0 && i < NPAT) unpackPattern(c["d"].toString(), n->pat[i]); }

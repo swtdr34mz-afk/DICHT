@@ -97,7 +97,7 @@ private:
     int shift[NPAT] = {};                    /* a clip of the host that begins off the pattern's own grid (whole bars) */
     int hostStep(int pat, long step) const { const int len = std::max(1, proj.pat[pat].len); long s = (step - shift[pat]) % len; return (int)(s < 0 ? s + len : s); }
     const Pattern &patAt(long step, int &inPat, uint32_t &mask, int &pidx) const;
-    float kickHz() const;
+    float keyHz() const;
     void control();
     Common c;
     Ch ch[NTR];

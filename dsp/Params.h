@@ -17,7 +17,7 @@ extern const char *const TRACK[NTR];
 
 /* per track. F1..F8 the bottom row, E1..E7 the SOUND view's big row */
 enum TP { LEVEL, PAN, HALL, DLY, PUMPA, MUTE, SOLO, ENGINE, OPT, F1, F2, F3, F4, F5, F6, E1, E2, E3, E4, E5, E6, E7, F7, F8, OUTP, CHOKE, NTP };
-enum GP { SWING, FILL, PUNCH, PUMP, MASS, GLUE, MASTER, HSIZE, HDECAY, DFEED, DARK, DWIDTH, DDIRT, DTIME, ROOM, SAFE, TEMPO, NGP };
+enum GP { SWING, FILL, PUNCH, PUMP, MASS, GLUE, MASTER, HSIZE, HDECAY, DFEED, DARK, DWIDTH, DDIRT, DTIME, ROOM, SAFE, TEMPO, KEY, NGP };   /* KEY: the root of FM and of PERC's tones. Its own since 1.3: the kick's TUNE moved them too */
 constexpr int NP = NTR * NTP + NGP;
 constexpr int tp(int t, int p) { return t * NTP + p; }
 constexpr int gp(int g) { return NTR * NTP + g; }
