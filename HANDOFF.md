@@ -57,7 +57,8 @@ Wunsch: wie die FM-Spur in DRUMFRUIT INSECT, aber moderner, tief, sofort gut, vi
 - `tools/snapshot.cpp` (DichtShot): alle Ansichten als Bild, Ueberlappungen, Klickraender, jeder Step und Regler, State, Undo, Export.
 
 ## Offen
-- Hoertest der Windows-Version, danach `hold` und `test` abnehmen
-- Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen), sonst startet das automatische Mergen/Releasen nicht sicher
-- Section Zoom, Handbuch (`tools/manuals`), Homepage-Karte: vor dem Release
-- Nicht geprueft: echte DAWs, Mac
+- Release freigegeben am 22.12.2026. Homepage-Karte, Handbuch (`manuals/dicht/`) im Homepage-Repo.
+- Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen). Bis dahin nach jedem Release `konzept` auf `main` nachziehen, damit die Ablaeufe dort aktuell sind.
+- Section Zoom fehlt noch (Fenster ist frei skalierbar)
+- Idee: Pattern-Wechsel wahlweise erst auf der naechsten Eins
+- Nicht geprueft: echte DAWs auf dem Mac

@@ -335,7 +335,7 @@ void Face::doExport(int what)
 }
 void Face::helpMenu()
 {
-    juce::PopupMenu m; m.addItem(1, "Tooltips", true, swtd::HelpSettings::tips()); m.addItem(2, "DAW mode (the sequencer stays quiet, MIDI notes play)", true, pr.dawMode.load()); m.addItem(3, "Follow the DAW's tempo", true, !pr.ownTempo.load()); m.addSeparator(); m.addSectionHeader("MIDI: 36 kick, 38 snare, 39 clap, 42 hats, 46 open, 51 ride, 43 perc, 60 and up FM"); m.addItem(4, "The homepage"); m.showMenuAsync(here(*this), [this](int r) { if (r == 1) swtd::HelpSettings::setTips(!swtd::HelpSettings::tips()); else if (r == 2) pr.dawMode = !pr.dawMode.load(); else if (r == 3) pr.ownTempo = !pr.ownTempo.load(); else if (r == 4) juce::URL("https://swtdr34mz-afk.github.io").launchInDefaultBrowser(); });
+    juce::PopupMenu m; m.addItem(1, "Tooltips", true, swtd::HelpSettings::tips()); m.addItem(2, "DAW mode (the sequencer stays quiet, MIDI notes play)", true, pr.dawMode.load()); m.addItem(3, "Follow the DAW's tempo", true, !pr.ownTempo.load()); m.addSeparator(); m.addSectionHeader("MIDI: 36 kick, 38 snare, 39 clap, 42 hats, 46 open, 51 ride, 43 perc, 60 and up FM"); m.addItem(5, "The manual"); m.addItem(4, "The homepage"); m.showMenuAsync(here(*this), [this](int r) { if (r == 5) juce::URL("https://swtdr34mz-afk.github.io/manuals/dicht/").launchInDefaultBrowser(); if (r == 1) swtd::HelpSettings::setTips(!swtd::HelpSettings::tips()); else if (r == 2) pr.dawMode = !pr.dawMode.load(); else if (r == 3) pr.ownTempo = !pr.ownTempo.load(); else if (r == 4) juce::URL("https://swtdr34mz-afk.github.io").launchInDefaultBrowser(); });
 }
 
 /* draws only when something moved */
