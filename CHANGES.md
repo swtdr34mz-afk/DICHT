@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.2
 - KICK: TUNE moves the whole kick now, from the punch to the tail. Before, only the deepest part moved, and on most speakers that was hard to hear
 - Every sound knob now does something you can hear, on every track and with every engine. I measured all of them and about 60 cases did next to nothing
 - KICK: IMPACT, KNOCK, CLICK, ROOM, SUB and WARM reach much further on the right half
