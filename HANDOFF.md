@@ -62,3 +62,8 @@ Wunsch: wie die FM-Spur in DRUMFRUIT INSECT, aber moderner, tief, sofort gut, vi
 - Section Zoom fehlt noch (Fenster ist frei skalierbar)
 - Idee: Pattern-Wechsel wahlweise erst auf der naechsten Eins
 - Nicht geprueft: echte DAWs auf dem Mac
+
+## Verbindung mit D4WN (22.12.2026)
+- `common/SwtdLink.h` (Quelle: swtd-common): DICHT schreibt alle Patterns und den Song in seinen State (`writeLink`), D4WN legt den Song in BEAT aus und fuehrt. Property `dawMode`: 0 DAWLESS, 1 DAW, 2 D4WN fuehrt (`linked`).
+- D4WN spielt Noten auf MIDI-Kanal = Pattern + 1. `Engine::hostHit` ergaenzt Automation, Ratchet und Swing des Steps; Chance wuerfelt D4WN. Test in DichtShot: gegen einen Zwilling, der selbst spielt, 0.00 dB Unterschied.
+- Aenderungen aus BEAT kommen als SysEx (`drainHost`), nicht in UNDO.

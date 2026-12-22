@@ -6,6 +6,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "../common/SwtdGesture.h"
 #include "../common/SwtdMidiLearn.h"
+#include "../common/SwtdLink.h"
 #include "../dsp/Engine.h"
 
 class DtProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost, private juce::Timer
@@ -59,6 +60,11 @@ public:
     void setTempo(float bpm); void tap();
     double bpm() const { return bpmNow.load(); }
     std::atomic<bool> hostPlaying{false}, internalPlay{false}, songMode{true}, rec{false}, dawMode{false}, ownTempo{false};
+    /* DAWLESS: DICHT's own sequencer plays. DAW: it stays quiet, notes play. linked: DAW, and the host is D4WN - its BEAT
+     * shows and plays these patterns (common/SwtdLink.h), so no note is ever heard twice */
+    std::atomic<bool> linked{false};
+    void drainHost();
+    void setDaw(bool on) { linked = false; dawMode = on; ++changes; }
     std::atomic<double> jumpTo{-1}, startAt{0}, posNow{0}, bpmNow{127}, seek{-1};
     std::atomic<int> patNow{0};
     dt::Engine engine;
@@ -88,6 +94,7 @@ private:
     juce::ValueTree state(bool kitOnly); void load(const juce::ValueTree &, bool kitOnly); void all() { const juce::SpinLock::ScopedLockType l(lock); dirty = 0xffff; songDirty = true; ++changes; }
     std::atomic<float> pad[dt::NTR];
     struct RecHit { int pat, track, step; float vel; }; juce::AbstractFifo recFifo{256}; std::array<RecHit, 256> recBuf;
+    struct HostRow { int kind, pat, to, len; juce::uint8 vel[dt::NSTEP], prob[dt::NSTEP]; }; juce::AbstractFifo hostFifo{128}; std::vector<HostRow> hostBuf = std::vector<HostRow>(128); void writeLink(juce::ValueTree &v) const;
     void timerCallback() override; double lastPpq = -1; std::vector<double> taps; bool wasPlaying = false; std::unique_ptr<juce::ThreadPool> pool;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DtProcessor)
 };

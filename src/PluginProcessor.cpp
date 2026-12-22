@@ -2,6 +2,8 @@
  * Copyright (C) 2026 swtdr34mz (DICHT) */
 #include "PluginProcessor.h"
 using namespace dt;
+static const int NOTE[NTR] = {36, 38, 39, 42, 46, 51, 43, 60};
+static int trackOf(int note) { for (int t = 0; t < NTR; ++t) if (NOTE[t] == note) return t; return -1; }
 
 juce::AudioProcessor::BusesProperties DtProcessor::buses()
 {
@@ -65,7 +67,7 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
     }
     hostPlaying = hostRuns; bpmNow = tempo; engine.bpm = tempo;
     const bool run = hostRuns || internalPlay.load();
-    engine.songMode = songMode.load() && !engine.proj.song.parts.empty(); engine.curPat = curPat.load(); engine.seqMute = dawMode.load();
+    engine.songMode = songMode.load() && !engine.proj.song.parts.empty(); engine.curPat = curPat.load(); engine.host = linked.load() && hostRuns; engine.seqMute = dawMode.load() && !linked.load();   /* linked and the DAW stands: PLAY plays DICHT's own, to try things */
     if (hostRuns && ppq >= 0) { const double want = ppq * 4.0; if (!wasPlaying || std::fabs(want - engine.pos) > 0.02) engine.locate(want); else engine.pos = want; }
     else { const double s = seek.exchange(-1.0); if (s >= 0) engine.locate(s); else if (run && !wasPlaying) engine.locate(posNow.load()); const double j = jumpTo.exchange(-1.0); if (j >= 0 && run) engine.jump(j); }
     engine.playing = run; wasPlaying = run;
@@ -80,7 +82,12 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
     auto go = [&](int to) { if (to <= at) return; float *o[NTR * 2]; for (int k = 0; k < NTR * 2; ++k) o[k] = outs[k] != nullptr ? outs[k] + at : nullptr; engine.render(L + at, R + at, o, to - at); at = to; };
     for (const auto m : midi) {
         const auto msg = m.getMessage(); go(juce::jlimit(0, n, m.samplePosition));
+        if (msg.isSysEx()) {
+            HostRow h; int note = 0; h.kind = swtd::link::readHost(msg, h.pat, note, h.len, h.vel, h.prob, NSTEP); if (h.kind == 0) continue; h.to = h.kind == 3 ? note : trackOf(note); if (h.to < 0) continue;
+            int a, x, b, y; hostFifo.prepareToWrite(1, a, x, b, y); if (x > 0) { hostBuf[(size_t)a] = h; hostFifo.finishedWrite(1); } continue;
+        }
         if (midiLearn.handle(msg, *this)) continue;
+        if (engine.host && msg.isNoteOn()) if (const int t = trackOf(msg.getNoteNumber()); t >= 0) { engine.hostHit(msg.getChannel() - 1, t, msg.getFloatVelocity()); if (curPat.exchange(msg.getChannel() - 1) != msg.getChannel() - 1) ++changes; continue; }
         if (msg.isNoteOn()) {
             const int k = msg.getNoteNumber(); const float v = msg.getFloatVelocity(); int t = -1;
             switch (k) { case 35: case 36: t = KICK; break; case 38: case 40: t = SNARE; break; case 39: t = CLAP; break; case 42: case 44: t = HATS; break; case 46: t = OPENHH; break; case 51: case 53: case 59: t = RIDE; break; case 37: case 41: case 43: case 45: case 47: case 48: case 50: case 56: t = PERC; break; default: break; }
@@ -88,7 +95,7 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
         } else if (msg.isAllSoundOff()) engine.reset();
     }
     go(n); midi.clear();
-    if (run) { if (playing()) posNow = engine.pos; int in = 0; uint32_t mk = 0; juce::ignoreUnused(in, mk); if (engine.songMode) { const int bl = engine.proj.song.blocks(); if (bl > 0) { int ins = 0; const int pi = engine.proj.song.at((int)((long)(engine.pos / 128.0) % bl), ins); patNow = engine.proj.song.parts[(size_t)juce::jmax(0, pi)].pat; } } else patNow = curPat.load(); }
+    if (run) { if (playing()) posNow = engine.pos; int in = 0; uint32_t mk = 0; juce::ignoreUnused(in, mk); if (engine.host) patNow = engine.hostPat; else if (engine.songMode) { const int bl = engine.proj.song.blocks(); if (bl > 0) { int ins = 0; const int pi = engine.proj.song.at((int)((long)(engine.pos / 128.0) % bl), ins); patNow = engine.proj.song.parts[(size_t)juce::jmax(0, pi)].pat; } } else patNow = curPat.load(); }
     const double sec = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0), have = n / juce::jmax(1.0, getSampleRate());
     if (n > 0) cpu = cpu.load() * 0.95f + 0.05f * (float)(sec / have);
 }
@@ -147,8 +154,49 @@ bool DtProcessor::redo()
     if (redos.empty()) return false; Snap s = redos.back(); redos.pop_back(); auto n = std::make_unique<Project>(pr); restore(*n, s); undos.push_back(diff(pr, *n));
     { const juce::SpinLock::ScopedLockType l(lock); restore(pr, s); } all(); return true;
 }
+/* what the host (D4WN's BEAT) changed: into the patterns, not into UNDO (the host has its own) */
+void DtProcessor::drainHost()
+{
+    int a, x, b, y; hostFifo.prepareToRead(hostFifo.getNumReady(), a, x, b, y); if (x + y == 0) return;
+    {
+        const juce::SpinLock::ScopedLockType l(lock);
+        for (int i = 0; i < x + y; ++i) {
+            const HostRow &h = hostBuf[(size_t)(i < x ? a + i : b + i - x)];
+            if (h.kind == 3) { pr.pat[h.to] = pr.pat[h.pat]; dirty |= 1u << h.to; continue; }
+            auto &p = pr.pat[h.pat]; p.len = juce::jlimit(1, NSTEP, h.len); dirty |= 1u << h.pat;
+            for (int s = 0; s < h.len; ++s) { auto &q = p.s[h.to][s]; q.vel = h.vel[s]; if (h.vel[s] != 0) q.prob = h.prob[s]; }
+        }
+    }
+    hostFifo.finishedRead(x + y); ++changes;
+}
+/* SWTD Link: the voices, every pattern in use and the song, for a host that shows them (D4WN) */
+void DtProcessor::writeLink(juce::ValueTree &v) const
+{
+    std::vector<swtd::link::Voice> vs((size_t)NTR); const auto &cp = pr.pat[juce::jlimit(0, NPAT - 1, curPat.load())];
+    for (int t = 0; t < NTR; ++t) {
+        auto &x = vs[(size_t)t]; x.name = TRACK[t]; x.note = NOTE[t]; x.length = cp.len;
+        for (int k = 0; k < NTP; ++k) if (prm[(size_t)tp(t, k)] != nullptr) x.params.add(prm[(size_t)tp(t, k)]->getName(128));
+        for (int s = 0; s < cp.len; ++s) x.steps.push_back(cp.s[t][s].vel);
+    }
+    swtd::link::write(v, vs, "dawMode", "2");
+    std::vector<swtd::link::Pattern> ps; std::vector<swtd::link::Part> song; juce::uint32 used = 1u << curPat.load();
+    for (auto &p : pr.song.parts) {
+        used |= 1u << p.pat;
+        for (int b = 0; b < juce::jlimit(1, 8, p.blocks); ++b) {   /* the same tracks on: one part, however long */
+            swtd::link::Part q; q.name = p.name; q.pattern = p.pat; q.bars = 8; for (int t = 0; t < NTR; ++t) if (!(p.on[b] & (1u << t))) q.off.push_back(NOTE[t]);
+            if (b > 0 && song.back().off == q.off) song.back().bars += 8; else song.push_back(q);
+        }
+    }
+    for (int i = 0; i < NPAT; ++i) {
+        const auto &p = pr.pat[i]; if (p.empty() && !(used & (1u << i))) continue;
+        swtd::link::Pattern q; q.n = i; q.length = p.len; for (int t = 0; t < NTR; ++t) { swtd::link::Row r; r.note = NOTE[t]; for (int s = 0; s < p.len; ++s) { r.steps.push_back(p.s[t][s].vel); r.chance.push_back(p.s[t][s].vel ? p.s[t][s].prob : 100); } q.rows.push_back(r); }
+        ps.push_back(q);
+    }
+    swtd::link::whole(v, ps, song);
+}
 void DtProcessor::timerCallback()
 {
+    drainHost();
     int a, x, b, y; recFifo.prepareToRead(recFifo.getNumReady(), a, x, b, y); if (x + y == 0) return;
     std::vector<RecHit> h; for (int i = 0; i < x; ++i) h.push_back(recBuf[(size_t)(a + i)]); for (int i = 0; i < y; ++i) h.push_back(recBuf[(size_t)(b + i)]); recFifo.finishedRead(x + y);
     edit([&](Project &p) { for (auto &r : h) p.pat[r.pat].s[r.track][r.step].vel = (uint8_t)juce::jlimit(1, 127, (int)(r.vel * 127.0f)); });
@@ -194,7 +242,7 @@ juce::ValueTree DtProcessor::state(bool kitOnly)
     for (int i = 0; i < NPAT; ++i) { juce::ValueTree x("PATTERN"); x.setProperty("n", i, nullptr); x.setProperty("d", packPattern(pr.pat[i]), nullptr); v.appendChild(x, nullptr); }
     for (auto &p : pr.song.parts) { juce::ValueTree x("PART"); x.setProperty("name", juce::String(p.name), nullptr); x.setProperty("pat", p.pat, nullptr); x.setProperty("blocks", p.blocks, nullptr); juce::String m; for (auto o : p.on) m << (int)o << ","; x.setProperty("on", m, nullptr); v.appendChild(x, nullptr); }
     if (!kitOnly) {
-        v.setProperty("kit", getProgramName(curKit), nullptr); v.setProperty("curPat", curPat.load(), nullptr); v.setProperty("songMode", songMode.load(), nullptr); v.setProperty("dawMode", dawMode.load(), nullptr); v.setProperty("ownTempo", ownTempo.load(), nullptr);
+        v.setProperty("kit", getProgramName(curKit), nullptr); v.setProperty("curPat", curPat.load(), nullptr); v.setProperty("songMode", songMode.load(), nullptr); v.setProperty("dawMode", linked.load() ? 2 : dawMode.load() ? 1 : 0, nullptr); writeLink(v); v.setProperty("ownTempo", ownTempo.load(), nullptr);
         v.setProperty("view", uiView.load(), nullptr); v.setProperty("sel", sel.load(), nullptr); v.setProperty("uiScale", uiScale.load(), nullptr); v.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
         juce::String l; for (int x : lane) l << x << ","; v.setProperty("lanes", l, nullptr); midiLearn.save(v, *this);
     }
@@ -213,13 +261,13 @@ void DtProcessor::load(const juce::ValueTree &v, bool kitOnly)
     { const juce::SpinLock::ScopedLockType l(lock); std::swap(pr, *n); }
     if (!kitOnly) {
         undos.clear(); redos.clear(); const auto k = v["kit"].toString(); for (int i = 0; i < getNumPrograms(); ++i) if (getProgramName(i) == k) curKit = i;
-        curPat = juce::jlimit(0, NPAT - 1, (int)v["curPat"]); songMode = (bool)v.getProperty("songMode", true); dawMode = (bool)v["dawMode"]; ownTempo = (bool)v["ownTempo"];
+        curPat = juce::jlimit(0, NPAT - 1, (int)v["curPat"]); songMode = (bool)v.getProperty("songMode", true); { const int d = (int)v["dawMode"]; dawMode = d != 0; linked = d == 2; } ownTempo = (bool)v["ownTempo"];
         uiView = juce::jlimit(0, 3, (int)v["view"]); sel = juce::jlimit(0, NTR - 1, (int)v.getProperty("sel", (int)FM)); uiScale = (float)v.getProperty("uiScale", 0.62f); uiScaleSet = (bool)v["uiScaleSet"];
         auto l = juce::StringArray::fromTokens(v["lanes"].toString(), ",", ""); for (int t = 0; t < NTR && t < l.size(); ++t) { const int x = l[t].getIntValue(); if (x >= 0 && x < NTP && lockable(x)) lane[t] = x; } midiLearn.load(const_cast<juce::ValueTree &>(v), *this);
     }
     all();
 }
-void DtProcessor::getStateInformation(juce::MemoryBlock &m) { if (auto x = state(false).createXml()) copyXmlToBinary(*x, m); }
+void DtProcessor::getStateInformation(juce::MemoryBlock &m) { drainHost(); if (auto x = state(false).createXml()) copyXmlToBinary(*x, m); }
 void DtProcessor::setStateInformation(const void *d, int n) { if (auto x = getXmlFromBinary(d, n)) load(juce::ValueTree::fromXml(*x), false); }
 
 /* ---- the export */
@@ -245,7 +293,7 @@ void DtProcessor::exportAudio(const juce::File &target, bool stems, std::functio
 }
 bool DtProcessor::exportMidi(const juce::File &f) const
 {
-    static const int NOTE[NTR] = {36, 38, 39, 42, 46, 51, 43, 60}; juce::MidiMessageSequence s; const bool song = songMode.load() && !pr.song.parts.empty();
+    juce::MidiMessageSequence s; const bool song = songMode.load() && !pr.song.parts.empty();
     const long steps = song ? (long)pr.song.bars() * 16 : (long)pr.pat[curPat.load()].len; const double sw = value(gp(SWING)) * .5; juce::Random rnd(1);
     s.addEvent(juce::MidiMessage::tempoMetaEvent((int)(60000000.0 / bpmNow.load())), 0);
     for (long k = 0; k < steps; ++k) {

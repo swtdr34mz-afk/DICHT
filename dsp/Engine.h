@@ -66,6 +66,10 @@ public:
     bool playing = false, songMode = false, seqMute = false, loopSong = true;
     double pos = 0.0, bpm = 127.0;           /* pos: in 16ths from the start */
     int curPat = 0;
+    /* a host with SWTD Link leads (D4WN): it plays the steps as notes. The machine adds what notes cannot carry: the step's
+     * automation, its ratchet, the swing, and FILL between them. host: that mode; hostPat: the pattern the host is in */
+    bool host = false; int hostPat = 0;
+    void hostHit(int pattern, int track, float vel);
     uint32_t onlyTrack = 0;                  /* stems: a bit mask of the tracks heard (0: all) */
     /* to another part without breaking the groove: same place inside the 8 bars, hits already on their way still come */
     void jump(double part) { const double d = part - 128.0 * std::floor(pos / 128.0); pos += d; nextStep += (long)d; for (int k = 0; k < nq; ++k) q[k].at += d; }
@@ -88,6 +92,9 @@ private:
     void strike(int t, int step, float vel, int note);
     float eff(int t, int p) const;
     void schedule(long step);
+    void swallow() { for (int k = 0; k < nq;) { if (q[k].at <= pos + 1e-9) { const Q x = q[k]; q[k] = q[--nq]; strike(x.track, x.step, x.vel, -1); } else ++k; } }
+    int shift[NPAT] = {};                    /* a clip of the host that begins off the pattern's own grid (whole bars) */
+    int hostStep(int pat, long step) const { const int len = std::max(1, proj.pat[pat].len); long s = (step - shift[pat]) % len; return (int)(s < 0 ? s + len : s); }
     const Pattern &patAt(long step, int &inPat, uint32_t &mask, int &pidx) const;
     float kickHz() const;
     void control();
