@@ -27,8 +27,8 @@ Endton 36 / 33 / 30.9 Hz, 20-45 Hz +5.7 / +7.4 / +8.0 dB gegenueber der ersten K
 ## GUI (22.12.2026)
 Vorgabe: eigener Entwurf des Auftraggebers, 1:1 uebernehmen (Schwarz, Weiss, duenne Linien, Schrift Share Tech Mono). Oben links DICHT statt DRUMMACHINE. Zusaetzlich Automationszeile und Songstreifen, in allen Ansichten sichtbar.
 - `docs/gui/`: PATTERN, SONG, SOUND, MIX, gezeichnet mit `preview.js` (Canvas, 1672 x 1221); Positionen aus der Vorlage gemessen.
-- Spuren laut Vorlage: KICK, SNARE, CLAP, HATS, OPEN HH, RIDE, PERC 1, PERC 2. Die Spurenliste unter "Vorschlag" ist damit ueberholt.
-- Idee, noch nicht bestaetigt: RUMBLE sitzt in der Kick; PERC 1/2 haben waehlbare Engines (PERC, METAL, DRONE, STAB, NOISE). Klick auf einen Spurnamen oeffnet SOUND.
+- Spuren laut Vorlage: KICK, SNARE, CLAP, HATS, OPEN HH, RIDE, PERC, FM (PERC 2 wurde zu FM). Die Spurenliste unter "Vorschlag" ist damit ueberholt.
+- Idee, noch nicht bestaetigt: RUMBLE sitzt in der Kick; PERC hat waehlbare Engines (WOOD, METAL, STAB, NOISE). Klick auf einen Spurnamen oeffnet SOUND.
 - Vorlage hatte 17 Spalten (13 doppelt), gebaut werden 16.
 
 ### Ueberarbeitung (gleicher Tag, Abnahme steht aus)
@@ -37,6 +37,13 @@ Fenster 1672 x 1240, Raender links/rechts exakt 42, Raster in Vierergruppen.
 - SOUND als vierter Ansichtsschalter. Untere Reihe gehoert immer zur gewaehlten Spur, mit Engine-Wahl (im MIX: Raum und Summe).
 - Strich vor dem Spurnamen: Klick = Mute. Drei Step-Helligkeiten (Anschlag), Position, Wahrscheinlichkeit, Ratchet.
 - Neu: Kit + SAVE in der Titelzeile, Seiten bis 64 Steps, REC, TAP, UNDO/REDO, EXPORT TRACK / STEMS / MIDI, CPU, ? und Ko-fi in der Fussleiste.
+
+## FM-Spur (22.12.2026)
+Wunsch: wie die FM-Spur in DRUMFRUIT INSECT, aber moderner, tief, sofort gut, viele Sweetspots. Prototyp `docs/klang/fm_prototype.py`.
+- SPOT blendet stufenlos durch 12 abgestimmte Klaenge (Tabelle SP): VOID DEEP WOOD PIPE TANK KNOCK TUNNEL BELL RUST CHAIN GROWL ABYSS.
+- TUNE rastet auf C-Moll-Pentatonik (passend zur Kick auf C1). Index begrenzt, hoechstes Seitenband ca. 3.6 kHz. Tiefpass 2.7-4.2 kHz, Hochpass 52 Hz.
+- 1000 Zufallsstellungen: staerkster Ton in der Tonart 100 % (altes Prinzip 25 %), Hoehenanteil ueber 4 kHz bei 95 % der Klaenge unter -32 dB.
+- Pegelausgleich im Prototyp gemessen; im Plugin als feste Tabelle einmessen, nicht nachregeln. DRIFT ist im Prototyp noch nicht enthalten.
 
 ## Offen
 - Spuren-Idee oben bestaetigen lassen
