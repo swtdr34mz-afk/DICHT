@@ -57,8 +57,8 @@ Wunsch: wie die FM-Spur in DRUMFRUIT INSECT, aber moderner, tief, sofort gut, vi
 - `tools/snapshot.cpp` (DichtShot): alle Ansichten als Bild, Ueberlappungen, Klickraender, jeder Step und Regler, State, Undo, Export.
 
 ## Offen
-- Release freigegeben am 22.12.2026. Homepage-Karte, Handbuch (`manuals/dicht/`) im Homepage-Repo.
-- Default branch von `konzept` auf `main` stellen (GitHub-Einstellungen). Bis dahin nach jedem Release `konzept` auf `main` nachziehen, damit die Ablaeufe dort aktuell sind.
+- 1.0 veroeffentlicht am 22.12.2026, Hauptzweig ist `main` (`konzept` ist leergezogen und wird nicht mehr gebraucht). Homepage-Karte, Handbuch (`manuals/dicht/`) im Homepage-Repo.
+- RANDOM (SOUND) laesst sich nicht rueckgaengig machen: Undo kennt nur Pattern und Song
 - Section Zoom fehlt noch (Fenster ist frei skalierbar)
 - Idee: Pattern-Wechsel wahlweise erst auf der naechsten Eins
 - Nicht geprueft: echte DAWs auf dem Mac
