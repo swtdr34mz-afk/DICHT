@@ -19,9 +19,9 @@ const int SC[5] = {0, 3, 5, 7, 10};     /* minor pentatonic: always in tune with
 const float GI[4][8] = {{.027f, .087f, 3.9f, .00f, .00f, .02f, .22f, .16f}, {.032f, .120f, 4.5f, .25f, .30f, .16f, .30f, .16f},
                         {.040f, .150f, 5.5f, .40f, .45f, .28f, .30f, .16f}, {.050f, .175f, 8.0f, .50f, .65f, .42f, .30f, .16f}};
 /* FM: ratio a, ratio b, index, mod decay, feedback, drop (semitones), body */
-const float SP[12][7] = {{.5f, 1, 1.0f, .9f, .0f, 0, .9f}, {1, .5f, 1.4f, .7f, .05f, 3, .8f}, {1.5f, 3, 1.5f, .16f, .0f, 5, .4f}, {2, 1, 1.7f, .45f, .05f, 0, .5f},
-                         {1.414f, .5f, 1.6f, .55f, .1f, 2, .6f}, {3, 1.5f, 2.2f, .12f, .0f, 9, .5f}, {1.005f, 2, 1.8f, .8f, .15f, 0, .6f}, {3.5f, 1, 1.1f, .6f, .0f, 0, .35f},
-                         {2.76f, .5f, 1.7f, .3f, .3f, 2, .5f}, {4, 1.414f, 1.5f, .2f, .15f, 0, .4f}, {.5f, 2, 2.6f, .6f, .35f, 0, .6f}, {.25f, 1.5f, 2.2f, 1.0f, .1f, 4, .9f}};
+const float SP[12][7] = {{.5f, 1, 1.0f, .9f, .0f, 0, .9f}, {1, .5f, 1.4f, .7f, .05f, 3, .8f}, {1.5f, 3, 1.0f, .50f, .0f, 2, .5f}, {2, 1, 1.7f, .45f, .05f, 0, .5f},
+                         {1.414f, .5f, 1.6f, .55f, .1f, 2, .6f}, {2, 1.5f, 1.3f, .45f, .0f, 3, .6f}, {1.005f, 2, 1.8f, .8f, .15f, 0, .6f}, {3.5f, 1, 1.1f, .6f, .0f, 0, .35f},
+                         {2.76f, .5f, 1.0f, .55f, .15f, 1, .6f}, {3, 1.414f, .9f, .50f, .08f, 0, .5f}, {.5f, 2, 2.6f, .6f, .35f, 0, .6f}, {.25f, 1.5f, 2.2f, 1.0f, .1f, 4, .9f}};
 /* the drums:  f (<0: times the kick's note) bend bT  tD   tG  fmR fmI | nG nHz nQ nD | mG mHz mD | bursts ms | lp hp gain */
 struct DP { float f, bend, bT, tD, tG, r, i, nG, nF, nQ, nD, mG, mF, mD; int bu; float bm, lp, hp, gain; };
 const DP DR[7][4] = {
@@ -94,18 +94,18 @@ void FmV::start(const Common &c, const float *e, float v, float base, int degree
     f0 = std::clamp(f0, 24.0f, 1400.0f);
     isr = c.isr; n = 0; on = true; vel = v; ph = 0; drive = 1.0f + 3.0f * e[E6];
     const float T = .05f * std::pow(16.0f, e[E4]) * std::pow(4.0f, (e[F4] - .5f) * 2.0f) * (1.0f + .25f * dr.bi() * dA);
-    env = 1; kE = dec(T, isr); me = 1; kM = dec(T * mixf(SP[i][3], SP[i + 1][3], u), isr); sEnv = 1; kS = dec(T * .8f, isr);
-    drop = mixf(SP[i][5], SP[i + 1][5], u) / 12.0f; eD = 1; kD = dec(.018f, isr);
+    env = 1; kE = dec(T, isr); me = 1; const float md = std::max(.040f, T * mixf(SP[i][3], SP[i + 1][3], u)); kM = dec(md, isr); sEnv = 1; kS = dec(T * .8f, isr);
+    drop = mixf(SP[i][5], SP[i + 1][5], u) / 12.0f; eD = 1; kD = dec(.034f, isr);
     sub = mixf(SP[i][6], SP[i + 1][6], u) * e[E5]; subR = f0 > 120 ? .5f : 1.0f;
     for (int k = 0; k < 2; ++k) {
         const float *s = SP[i + k]; g[k] = std::sqrt(k ? u : 1 - u); ra[k] = s[0]; rb[k] = s[1]; fb[k] = s[4];
         const float ix = mixf(SP[i][2], SP[i + 1][2], u) * (.35f + 1.5f * e[E3]) * (.7f + .3f * v);
         I[k] = std::min(ix, std::max(.4f, (3600.0f / f0 - 1.0f) / std::max(s[0], s[1] * .6f) - 1.0f));   /* the top sideband stays below ~3.6 kHz */
     }
-    nA = (int)(std::max(std::clamp(.5f / f0, .0025f, .006f), .0025f * std::pow(80.0f, e[F2])) * c.sr) + 1; nM = nA * 8 / 5; nH = (int)(.3f * e[F3] * e[F3] * c.sr) + (e[F2] > .01f ? nA : 0);
+    nA = (int)(std::max(std::clamp(.5f / f0, .0025f, .006f), .0025f * std::pow(80.0f, e[F2])) * c.sr) + 1; nM = std::max(nA * 8 / 5, (int)(.014f * c.sr));     /* the FM opens over 14 ms: at full depth from the first moment it ticks */ nH = (int)(.3f * e[F3] * e[F3] * c.sr) + (e[F2] > .01f ? nA : 0);
     gLp = gOf(3000.0f - 900.0f * e[E6], isr); gHp = gOf(52, isr); l1.clear(); l2.clear(); hp.clear(); aa.clear();
     /* every setting equally loud: the level of its first 120 ms, measured once with few samples (before it sounds) */
-    float p = 0, en = 1, m = 1, sq = 0; const int N = 720; const float ds = .12f / N; const float ke = dec(T, ds), km = dec(T * mixf(SP[i][3], SP[i + 1][3], u), ds);
+    float p = 0, en = 1, m = 1, sq = 0; const int N = 720; const float ds = .12f / N; const float ke = dec(T, ds), km = dec(md, ds);
     for (int k = 0; k < N; ++k) { p += f0 * ds; const float y = raw(p, m) * en + fsin(p * subR) * en * sub; const float z = y / (1.0f + std::fabs(y) * (drive - 1.0f) * .3f); sq += z * z; en *= ke; m *= km; }
     norm = .22f / std::max(.05f, std::sqrt(sq / N)) ;
 }
