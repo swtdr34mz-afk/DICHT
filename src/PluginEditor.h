@@ -7,6 +7,7 @@
 #include "PluginProcessor.h"
 #include "TipsText.h"
 #include <map>
+#include "../common/SwtdPicture.h"
 
 struct DtShared {   /* the font, freed with the last window */
     DtShared(); ~DtShared() { face = nullptr; } juce::Typeface::Ptr face;
@@ -64,4 +65,5 @@ public:
 private:
     DtProcessor &proc; Face face; bool sized = false;
     swtd::Tips tips{this, "dicht", kTips}; swtd::ValueEntry values{this, tips};
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
 };
