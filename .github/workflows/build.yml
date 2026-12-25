@@ -88,8 +88,11 @@ jobs:
           submodules: true
       - name: dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS xvfb
+      - name: quick build (pull requests)
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/quick
       - name: build
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DDT_SNAPSHOT=ON -DDT_LOCAL_TEST=ON && cmake --build build --target DichtShot --parallel 4
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DDT_SNAPSHOT=ON -DDT_LOCAL_TEST=ON $QUICK && cmake --build build --target DichtShot --parallel 4
       - name: run
         shell: bash
         run: |
@@ -122,13 +125,22 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
 
+      - name: quick build (pull requests; a release is built as always)
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/quick
+
       - name: configure
         shell: bash
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release $QUICK
 
       - name: build
         shell: bash
         run: cmake --build build --config Release --parallel 4
+
+      - name: how much came from the cache
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: ccache -s
 
       - name: no runtime DLLs (Windows)
         # the plugin must not need MSVCP140/VCRUNTIME140: hosts that load an older copy (Ableton Live, Win10) fail to scan it
