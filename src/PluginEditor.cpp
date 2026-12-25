@@ -371,3 +371,4 @@ void DtEditor::resized() { face.setBounds(getLocalBounds()); if (!sized) return;
 juce::AudioProcessorEditor *DtProcessor::createEditor() { if (!uiKeep) uiKeep = std::make_shared<juce::SharedResourcePointer<DtShared>>(); return new DtEditor(*this); }
 
 // (a line for the build time measurement)
+// (once more)
