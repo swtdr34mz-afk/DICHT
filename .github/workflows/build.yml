@@ -88,19 +88,19 @@ jobs:
         with:
           submodules: true
       - name: dependencies
-        uses: swtdr34mz-afk/swtd-common/.github/actions/apt@quick
+        uses: swtdr34mz-afk/swtd-common/.github/actions/apt@stable
         with:
           packages: ${{ env.LINUX_DEPS }} xvfb
       - name: quick build (pull requests; a release is built as always)
         if: github.event_name == 'pull_request'
-        uses: swtdr34mz-afk/swtd-common/.github/actions/quick@quick
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick@stable
 
       - name: build
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DDT_SNAPSHOT=ON -DDT_LOCAL_TEST=ON $QUICK && cmake --build build --target DichtShot --parallel 4
 
       - name: keep what was compiled
         if: github.event_name == 'pull_request'
-        uses: swtdr34mz-afk/swtd-common/.github/actions/quick-keep@quick
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick-keep@stable
       - name: run
         shell: bash
         run: |
@@ -131,13 +131,13 @@ jobs:
 
       - name: dependencies (Linux)
         if: runner.os == 'Linux'
-        uses: swtdr34mz-afk/swtd-common/.github/actions/apt@quick
+        uses: swtdr34mz-afk/swtd-common/.github/actions/apt@stable
         with:
           packages: ${{ env.LINUX_DEPS }}
 
       - name: quick build (pull requests; a release is built as always)
         if: github.event_name == 'pull_request'
-        uses: swtdr34mz-afk/swtd-common/.github/actions/quick@quick
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick@stable
 
       - name: configure
         shell: bash
@@ -149,7 +149,7 @@ jobs:
 
       - name: keep what was compiled
         if: github.event_name == 'pull_request'
-        uses: swtdr34mz-afk/swtd-common/.github/actions/quick-keep@quick
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick-keep@stable
 
       - name: no runtime DLLs (Windows)
         # the plugin must not need MSVCP140/VCRUNTIME140: hosts that load an older copy (Ableton Live, Win10) fail to scan it
