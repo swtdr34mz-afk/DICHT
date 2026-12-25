@@ -369,5 +369,3 @@ DtEditor::DtEditor(DtProcessor &p) : AudioProcessorEditor(p), proc(p), face(p)
 DtEditor::~DtEditor() { winsize::remember((double)proc.uiScale.load()); }
 void DtEditor::resized() { face.setBounds(getLocalBounds()); if (!sized) return; const float s = (float)getWidth() / (float)Face::W; proc.uiScale = s; proc.uiScaleSet = true; }   /* the file is written when the hand rests: Face::timerCallback */
 juce::AudioProcessorEditor *DtProcessor::createEditor() { if (!uiKeep) uiKeep = std::make_shared<juce::SharedResourcePointer<DtShared>>(); return new DtEditor(*this); }
-
-// (a line for the build time measurement)
