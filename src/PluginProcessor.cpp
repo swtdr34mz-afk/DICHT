@@ -100,6 +100,15 @@ void DtProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &
     if (n > 0) cpu = cpu.load() * 0.95f + 0.05f * (float)(sec / have);
 }
 
+/* one name per track, on the note the export writes; FM on the five notes per octave that are its own scale steps */
+std::optional<juce::String> DtProcessor::getNameForMidiNoteNumber(int note, int)
+{
+    for (int t = 0; t < NTR; ++t) if (t != FM && NOTE[t] == note) return juce::String(TRACK[t]);
+    if (note < NOTE[FM] || note > 96) return {};
+    static const int step[12] = {1, 0, 0, 2, 0, 3, 0, 4, 0, 0, 5, 0}; const int k = note - NOTE[FM], s = step[k % 12]; if (s == 0) return {};
+    return juce::String(TRACK[FM]) + " " + juce::String(s + 5 * (k / 12));
+}
+
 /* ---- parameters */
 juce::String DtProcessor::textFor(int p, float v) const { float q[NP] = {}; q[gp(KEY)] = value(gp(KEY)); return text(p, v, q); }
 void DtProcessor::setValue(int p, float v) { auto *x = param(p); if (x == nullptr) return; swtd::gestureBegin(x); x->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, v)); swtd::gestureEnd(x); ++changes; }

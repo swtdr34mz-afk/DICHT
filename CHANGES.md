@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- The piano roll of the DAW shows KICK, SNARE, CLAP and so on instead of plain notes, if the DAW reads the names from the plugin
 
 ## 1.4
 - Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->

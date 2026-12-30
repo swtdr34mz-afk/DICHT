@@ -22,6 +22,7 @@ public:
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "DICHT"; }
     bool acceptsMidi() const override { return true; }
+    std::optional<juce::String> getNameForMidiNoteNumber(int note, int channel) override;      /* KICK, SNARE ... on the DAW's piano roll */
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return wrapperType == wrapperType_VST3 ? std::numeric_limits<double>::infinity() : 6.0; }
     int getNumPrograms() override { return dt::kits() + userKits.size(); }
