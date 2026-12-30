@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.5
 - The piano roll of the DAW shows KICK, SNARE, CLAP and so on instead of plain notes, if the DAW reads the names from the plugin
 
 ## 1.4
