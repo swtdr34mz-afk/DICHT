@@ -1,6 +1,6 @@
 # DICHT – Handoff
 
-**Stand 1.1.2027:** 1.5 ist draußen, 1.6 (Trig Conditions, FILL-Taste, Undo für RANDOM und Kits) ist zum Release freigegeben. Hauptzweig `main`, `konzept` wird nicht mehr gebraucht.
+**Stand 1.1.2027:** 1.6 ist draußen. 1.7 (Kicks CONCRETE, RUST, HOLLOW neben GIANT) liegt auf dem Branch `kick-engines`, PR mit `test` + `hold`, wartet auf den Hörtest. Hauptzweig `main`.
 
 ## Idee
 Drum Machine, mit der man allein einen kompletten Techno-Track baut: dunkel, hart, massiv, Underground/Minimal. Kein Acid, kein Trance, kein Mainstream. Eigene Idee ohne Hardware-Vorbild. Look ist der eigene Entwurf des Auftraggebers, 1:1 (Schwarz, Weiß, dünne Linien, 1672 x 1240).
@@ -17,6 +17,7 @@ Drum Machine, mit der man allein einen kompletten Techno-Track baut: dunkel, har
 - PLAY/STOP: die Leertaste erreicht oft auch die DAW; Regeln bei `setPlay` in PluginProcessor.h. PLAY nach STOP beginnt bei der 1. Pattern-Wechsel im Lauf behält die Stelle (`Engine::jump`).
 - Klick auf einen Songteil spielt ihn: mit PLAY SONG im Song, ohne läuft sein Pattern im Kreis.
 - Keine eigenen Samples in DICHT (Entscheidung offen gehalten, abgeraten).
+- Kick-Engines: GIANT muss bitgenau bleiben (Referenzwerte im Test 9f). Tabellen `GX` in Engine.cpp, Mitte von FALL/SPEED/LENGTH je Kick in `kickBase`. Neue Klanganteile gehen hinter den EDGE-Begrenzer (`ex`), davor verschwinden sie.
 
 ## Trig Conditions (ab 1.6)
 - `Step::cond`, Nummern stehen in Projekten und dürfen sich nie verschieben. 1..35 = 1:2 bis 8:8, danach 1ST, FILL, PRE, NEI und jeweils das Gegenteil.

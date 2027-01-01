@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Three more kicks beside GIANT, all on the same knobs: CONCRETE, short and dry with a hard punch. RUST, torn and industrial, heard on small speakers too. HOLLOW, soft, round and long. The arrows below KICK switch them. Older projects keep GIANT and sound as before
 
 ## 1.6
 - Trig conditions: right click a step, Condition. Every 2nd to 8th round (1:2 to 8:8), only the first round (1ST), only during a fill (FILL), after the track's last condition (PRE) or the one of the track above (NEI), and the opposite of each. The step shows it

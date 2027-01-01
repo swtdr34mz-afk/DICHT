@@ -8,10 +8,11 @@ namespace dt
 {
 const char *const TRACK[NTR] = {"KICK", "SNARE", "CLAP", "HATS", "OPEN HH", "RIDE", "PERC", "FM"};
 const char *const SPOT[12] = {"VOID", "DEEP", "WOOD", "PIPE", "TANK", "KNOCK", "TUNNEL", "BELL", "RUST", "CHAIN", "GROWL", "ABYSS"};
-static const char *const ENG[NTR][4] = {{"GIANT"}, {"TIGHT", "RAW", "RIM"}, {"DRY", "ROOM", "DIRT"}, {"METAL", "NOISE", "DUST"}, {"METAL", "NOISE", "DUST"}, {"DARK", "RING", "WASH"}, {"WOOD", "METAL", "STAB", "NOISE"}, {"FM"}};
-static const int NENG[NTR] = {1, 3, 3, 3, 3, 3, 4, 1};
+static const char *const ENG[NTR][4] = {{"GIANT", "CONCRETE", "RUST", "HOLLOW"}, {"TIGHT", "RAW", "RIM"}, {"DRY", "ROOM", "DIRT"}, {"METAL", "NOISE", "DUST"}, {"METAL", "NOISE", "DUST"}, {"DARK", "RING", "WASH"}, {"WOOD", "METAL", "STAB", "NOISE"}, {"FM"}};
+static const int NENG[NTR] = {4, 3, 3, 3, 3, 3, 4, 1};
 const char *engineName(int t, int e) { return ENG[t][std::clamp(e, 0, NENG[t] - 1)]; }
 int engineCount(int t) { return NENG[t]; }
+const KickBase &kickBase(int e) { static const KickBase K[4] = {{200, .040, .150}, {300, .024, .100}, {230, .032, .135}, {95, .060, .300}}; return K[std::clamp(e, 0, 3)]; }
 static const char *const NOTE[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
 static std::vector<Info> make()
@@ -111,11 +112,12 @@ std::string text(int p, float v, const float *all)
     default: break;
     }
     if (t == KICK) {
+        const KickBase &kb = kickBase(all ? choice(all[tp(KICK, ENGINE)], 4) : 0);
         switch (k) {
         case E2: return note(21 + (int)std::lround(v * 12.0f) );
-        case E3: return f("%.0f Hz", 200.0 * std::pow(2.0, (v - .5) * 2.0));
-        case E4: return ms(.040 * std::pow(2.0, (v - .5) * 2.4));
-        case E5: return ms(.150 * std::pow(2.0, (v - .5) * 2.2));
+        case E3: return f("%.0f Hz", kb.fall * std::pow(2.0, (v - .5) * 2.0));
+        case E4: return ms(kb.speed * std::pow(2.0, (v - .5) * 2.4));
+        case E5: return ms(kb.length * std::pow(2.0, (v - .5) * 2.2));
         default: return f("%.0f %%", pc);
         }
     }
