@@ -54,21 +54,27 @@ static std::vector<Info> make()
             if (t == OPENHH && p == CHOKE) i.def = 1;
             i.name = std::string(TRACK[t]) + " " + (p == OPT && t != KICK ? "FILTER TYPE" : i.label);
         }
-    static const char *const GID[NGP] = {"swing", "fill", "punch", "pump", "mass", "glue", "master", "hall_size", "hall_decay", "delay_feed", "dark", "delay_width", "delay_dirt", "delay_time", "room", "safe", "tempo", "key"};
-    static const char *const GL[NGP] = {"SWING", "FILL", "PUNCH", "PUMP", "MASS", "GLUE", "LEVEL", "SIZE", "DECAY", "FEED", "DARK", "WIDTH", "DIRT", "DELAY TIME", "ROOM", "SAFE", "TEMPO", "KEY"};
-    static const float GD[NGP] = {.16f, 0, .5f, .6f, .5f, .4f, .86f, .6f, .5f, .5f, .6f, .5f, .3f, .5f, 1, 1, 0, .25f};
+    static const char *const GID[NGP] = {"swing", "fill", "punch", "pump", "mass", "glue", "master", "hall_size", "hall_decay", "delay_feed", "dark", "delay_width", "delay_dirt", "delay_time", "room", "safe", "tempo", "key", "fill_now"};
+    static const char *const GL[NGP] = {"SWING", "FILL", "PUNCH", "PUMP", "MASS", "GLUE", "LEVEL", "SIZE", "DECAY", "FEED", "DARK", "WIDTH", "DIRT", "DELAY TIME", "ROOM", "SAFE", "TEMPO", "KEY", "FILL NOW"};
+    static const float GD[NGP] = {.16f, 0, .5f, .6f, .5f, .4f, .86f, .6f, .5f, .5f, .6f, .5f, .3f, .5f, 1, 1, 0, .25f, 0};
     for (int g = 0; g < NGP; ++g) {
         auto &i = v[(size_t)gp(g)];
         i.id = GID[g]; i.label = GL[g]; i.def = GD[g];
         i.name = std::string(g == MASTER ? "MASTER " : g == HSIZE || g == HDECAY ? "HALL " : g == DFEED || g == DWIDTH || g == DDIRT ? "DELAY " : g == ROOM ? "HALL " : g == DARK ? "FX " : "") + GL[g];
         if (g == DTIME || g == ROOM) i.steps = 3;
-        if (g == SAFE) i.steps = 2;
+        if (g == SAFE || g == FILLNOW) i.steps = 2;
         if (g == KEY) i.steps = 13;   /* A up to A, as the kick's TUNE */
         if (g == TEMPO) i.def = bpmTo(127.0f);
     }
     return v;
 }
 const Info &info(int p) { static const std::vector<Info> v = make(); return v[(size_t)std::clamp(p, 0, NP - 1)]; }
+std::string condText(int c)
+{
+    int a = 0, b = 0; if (condRatio(c, a, b)) return std::to_string(a) + ":" + std::to_string(b);
+    static const char *const N[] = {"1ST", "!1ST", "FILL", "!FILL", "PRE", "!PRE", "NEI", "!NEI"};
+    return c >= C_FIRST && c < NCOND ? N[c - C_FIRST] : "";
+}
 bool lockable(int p) { return !(p == MUTE || p == SOLO || p == OUTP || p == CHOKE || p == ENGINE || p == OPT || p == PUMPA); }
 
 std::string text(int p, float v, const float *all)
@@ -79,6 +85,7 @@ std::string text(int p, float v, const float *all)
         switch (p - gp(0)) {
         case SWING: return f("%.0f %%", 50.0 + 25.0 * v);
         case FILL: return pc == 0 ? "OFF" : f("%.0f %%", pc);
+        case FILLNOW: return v >= .5f ? "ON" : "OFF";
         case KEY: return std::string(NOTE[(9 + (int)std::lround(v * 12.0f)) % 12]) + " MIN";
         case TEMPO: return f("%.1f", bpmOf(v));
         case DTIME: return choice(v, 3) == 0 ? "1/8" : choice(v, 3) == 1 ? "3/16" : "1/4";

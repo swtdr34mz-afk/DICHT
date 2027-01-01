@@ -243,24 +243,36 @@ void Engine::strike(int t, int step, float vel, int note)
 }
 void Engine::hit(int t, float vel, int note, int) { const int keep = ch[t].stepNow; strike(t, -1, vel, note); if (keep >= 0) ch[t].stepNow = -1; }
 
-const Pattern &Engine::patAt(long step, int &in, uint32_t &mask, int &idx) const
+const Pattern &Engine::patAt(long step, int &in, uint32_t &mask, int &idx, long &loop) const
 {
-    mask = 255; idx = curPat;
-    if (host) { idx = hostPat; in = hostStep(idx, step); return proj.pat[idx]; }
+    mask = 255; idx = curPat; auto fl = [](long a, long b) { return a >= 0 ? a / b : -((-a + b - 1) / b); };
+    if (host) { idx = hostPat; in = hostStep(idx, step); loop = fl(step - shift[idx], std::max(1, proj.pat[idx].len)); return proj.pat[idx]; }
     if (songMode && !proj.song.parts.empty()) {
         const long total = (long)proj.song.bars() * 16; long s = total > 0 ? step % total : 0; if (s < 0) s += total;
         int inside = 0; const int pi = proj.song.at((int)(s / 128), inside); const Part &p = proj.song.parts[(size_t)std::max(0, pi)];
         idx = std::clamp(p.pat, 0, NPAT - 1); mask = p.on[std::clamp(inside, 0, 7)]; s = s % 128 + 128L * inside;
-        in = (int)(s % std::max(1, proj.pat[idx].len)); return proj.pat[idx];
+        in = (int)(s % std::max(1, proj.pat[idx].len)); loop = s / std::max(1, proj.pat[idx].len); return proj.pat[idx];
     }
-    const int len = std::max(1, proj.pat[idx].len); long s = step % len; if (s < 0) s += len; in = (int)s; return proj.pat[idx];
+    const int len = std::max(1, proj.pat[idx].len); long s = step % len; if (s < 0) s += len; in = (int)s; loop = fl(step, len); return proj.pat[idx];
+}
+bool Engine::fillRuns(long step) const { return par[gp(FILLNOW)] >= .5f || (par[gp(FILL)] > .01f && (step % 64 + 64) % 64 >= 56); }   /* the last half bar of every fourth, or the button */
+void Engine::judge(long step, const Pattern &p, int idx, int in, long loop)
+{
+    if (judged == step && jPat == idx && jShift == shift[idx]) return;
+    judged = step; jPat = idx; jShift = shift[idx];
+    const bool song = !host && songMode && !proj.song.parts.empty(); const int key = song ? -2 : idx;
+    if (fromPat != key) { fromPat = key; from = step; }
+    trigs.run(p, in, loop, song ? loop == 0 : step >= from && step - from < p.len, fillRuns(step), [this](int c) { return host || rng.uni() * 100.0f < (float)c; }, plays);   /* a host rolls the chance itself */
 }
 void Engine::schedule(long step)
 {
-    int in = 0, idx = 0; uint32_t mask = 255; const Pattern &p = patAt(step, in, mask, idx);
+    int in = 0, idx = 0; uint32_t mask = 255; long loop = 0; const Pattern &p = patAt(step, in, mask, idx, loop);
     if (!loopSong && songMode && step >= (long)proj.song.bars() * 16) return;
-    const double sw = (step & 1) ? par[gp(SWING)] * .5 : 0.0; const float fill = par[gp(FILL)];
-    const bool fz = fill > .01f && (step % 64 + 64) % 64 >= 56;               /* the last half bar of every fourth */
+    const double sw = (step & 1) ? par[gp(SWING)] * .5 : 0.0; const bool fz = fillRuns(step);
+    /* the button alone plays the pattern's own FILL steps; a pattern without any gets a fill made up */
+    const float fill = par[gp(FILLNOW)] >= .5f && par[gp(FILL)] < .6f && !p.has(C_FILL) ? .6f : par[gp(FILL)];
+    if (host) for (int t = 0; t < NTR; ++t) { const Step &s = p.s[t][(in + p.len - 1) % std::max(1, p.len)]; if (s.vel && s.prob < 100 && hostAt[t] != step - 1) trigs.last[t] = false; }   /* its dice said no */
+    judge(step, p, idx, in, loop);
     for (int t = 0; t < NTR; ++t) {
         ch[t].pn = idx;
         if (!(mask & (1u << t))) { if (ch[t].stepNow >= 0) ch[t].stepNow = in; continue; }
@@ -269,7 +281,7 @@ void Engine::schedule(long step)
         const Step &s = p.s[t][in]; float v = (float)s.vel / 127.0f; int r = std::clamp((int)s.rat, 1, 4);
         if (s.vel == 0 && !(fz && t != KICK && t != RIDE && t != OPENHH && !p.empty() && rng.uni() < fill * (t == SNARE || t == PERC ? .7f : .35f))) continue;
         if (s.vel == 0) { v = .3f + .35f * rng.uni(); if (rng.uni() < fill * .3f) r = 2; }
-        else if (s.prob < 100 && rng.uni() * 100.0f >= (float)s.prob) continue;
+        else if (!plays[t]) continue;
         for (int k = 0; k < r && nq < 96; ++k) q[nq++] = {(double)step + sw + (1.0 - sw) * k / r, t, in, v * (k ? .8f : 1.0f)};
     }
 }
@@ -280,6 +292,7 @@ void Engine::hostHit(int pattern, int t, float vel)
     if (p.s[t][in].vel == 0 && p.len > 16)          /* not where the pattern has it: the clip was moved by some bars */
         for (int b = 16; b < p.len; b += 16) { const int k = (in + b) % p.len; if (p.s[t][k].vel != 0) { shift[pattern] = (int)((step - k) % p.len); in = k; break; } }
     ch[t].pn = pattern; ch[t].stepNow = in;
+    if (!free && p.s[t][in].vel != 0) { hostAt[t] = step; int i2 = 0, id = 0; uint32_t m = 0; long loop = 0; patAt(step, i2, m, id, loop); judge(step, p, pattern, in, loop); if (!plays[t]) return; }
     const double sw = free ? pos - (double)step : (step & 1) ? par[gp(SWING)] * .5 : 0.0; const int r = std::clamp((int)p.s[t][in].rat, 1, 4);
     for (int k = 0; k < r && nq < 96; ++k) q[nq++] = {(double)step + sw + (1.0 - sw) * k / r, t, in, vel * (k ? .8f : 1.0f)};
 }
@@ -306,6 +319,7 @@ void Engine::control()   /* every 16 samples: the knobs, smoothed */
 }
 void Engine::render(float *L, float *R, float *const *outs, int n)
 {
+    if (playing && !ran) { trigs.clear(); judged = LONG_MIN; fromPat = -1; } ran = playing;
     /* nothing plays and everything has rung out: no work at all */
     bool any = playing; for (auto &x : ch) any |= x.active;
     if (any || lsum > 1e-11f) rest = 0; else rest = std::min(rest + n, 1 << 28);

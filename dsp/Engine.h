@@ -3,6 +3,7 @@
 /* The sound and the sequencer. House rule: NOTHING CLICKS. Every voice starts at zero with a ramp, a voice struck
  * again fades out under the new one, the pump never jumps, every knob is smoothed (tests/engine_tests.cpp checks it). */
 #pragma once
+#include <climits>
 #include <array>
 #include <atomic>
 #include <memory>
@@ -93,10 +94,13 @@ private:
     void strike(int t, int step, float vel, int note);
     float eff(int t, int p) const;
     void schedule(long step);
+    /* chance and conditions of one step, judged once. from: where this pattern was put on (1ST asks) */
+    Trigs trigs; bool plays[NTR] = {}; long judged = LONG_MIN, from = 0; int jPat = -1, jShift = 0, fromPat = -1; bool ran = false; long hostAt[NTR] = {};
+    void judge(long step, const Pattern &p, int idx, int in, long loop); bool fillRuns(long step) const;
     void swallow() { for (int k = 0; k < nq;) { if (q[k].at <= pos + 1e-9) { const Q x = q[k]; q[k] = q[--nq]; strike(x.track, x.step, x.vel, -1); } else ++k; } }
     int shift[NPAT] = {};                    /* a clip of the host that begins off the pattern's own grid (whole bars) */
     int hostStep(int pat, long step) const { const int len = std::max(1, proj.pat[pat].len); long s = (step - shift[pat]) % len; return (int)(s < 0 ? s + len : s); }
-    const Pattern &patAt(long step, int &inPat, uint32_t &mask, int &pidx) const;
+    const Pattern &patAt(long step, int &inPat, uint32_t &mask, int &pidx, long &loop) const;
     float keyHz() const;
     void control();
     Common c;

@@ -2,7 +2,7 @@
 #pragma once
 #include "../common/SwtdHelp.h"
 static const swtd::TipText kTips[] = {
-    {"SWING", "Pushes every second sixteenth back."}, {"FILL", "Adds hits in the last half bar of every fourth bar."}, {"PUNCH", "The first milliseconds of every hit, harder."},
+    {"SWING", "Pushes every second sixteenth back."}, {"FILL", "Adds hits in the last half bar of every fourth bar."}, {"FILL NOW", "Hold it: a fill, for as long as you hold."}, {"PUNCH", "The first milliseconds of every hit, harder."},
     {"PUMP", "Everything ducks under the kick. How much per track: the MIX view."}, {"MASS", "Pressure and drive on the whole mix."}, {"GLUE", "Holds the mix together. It does not listen to the low kick."}, {"LEVEL", "How loud."},
     {"GIANT", "From a dry kick to an earthquake: weight, impact and room in one knob."}, {"TUNE", "The note of this track. The kick and FM each have their own."}, {"KEY", "The key of the FM track and of PERC's tones. The kick keeps its own note."}, {"FALL", "How far the kick falls."}, {"SPEED", "How long the fall takes. Slow sounds big."}, {"LENGTH", "How long it sounds."}, {"DRIVE", "How hard the body is pressed."}, {"WARM", "Even harmonics."},
     {"IMPACT", "The thud on the ground under the kick."}, {"KNOCK", "The knuckle in the mids."}, {"CLICK", "The short tick at the very start."}, {"EDGE", "How bright and hard the kick is."}, {"ROOM", "The dark room around it."}, {"SIZE", "How long the room rings."}, {"SUB", "Low push after the hit."}, {"RUMBLE", "The rolling bass between the kicks, made from the kick itself."},

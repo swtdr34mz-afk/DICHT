@@ -19,10 +19,11 @@ class Face : public juce::Component, public juce::SettableTooltipClient, private
 {
 public:
     static constexpr int W = 1672, H = 1240;
-    enum Kind { KNOB, BTN, STEP, LANE, FADER, NAME, TOGGLE, CELL, PART, TEMPO, SPOTS };
+    enum Kind { KNOB, BTN, STEP, LANE, FADER, NAME, TOGGLE, CELL, PART, TEMPO, SPOTS, HOLD };
     struct Zone { juce::Rectangle<float> r; Kind k; int a = -1, b = -1; std::function<void(const juce::MouseEvent &)> fn; const char *tip = ""; };
     explicit Face(DtProcessor &);
-    ~Face() override { stopTimer(); }
+    ~Face() override { stopTimer(); letGo(); }
+    void letGo() { if (dragging && drag.k == HOLD) { dragging = false; pr.param(drag.a)->setValueNotifyingHost(0.0f); swtd::gestureEnd(pr.param(drag.a)); } }   /* the window closes under a held FILL */
     void paint(juce::Graphics &) override; void resized() override;
     bool moving() const { return movedAt != 0; } int drawn = 0; juce::uint32 fakeNow = 0;   /* for the self test: how often the picture was really drawn */
     void mouseDown(const juce::MouseEvent &) override; void mouseDrag(const juce::MouseEvent &) override; void mouseUp(const juce::MouseEvent &) override;

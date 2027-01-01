@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <string>
 using namespace dt;
 static int bad = 0;
 static void ok(bool c, const char *what, double v = 0, double w = 0) { printf("%s %s (%.2f, %.2f)\n", c ? "ok  " : "FAIL", what, v, w); if (!c) ++bad; }
@@ -69,6 +70,30 @@ int main()
       auto diff = [](const std::vector<float> &a, const std::vector<float> &b) { double d = 0; for (size_t i = 0; i < a.size(); ++i) d = std::max(d, (double)std::fabs(a[i] - b[i])); return d; };
       double still = 0; for (int t = 1; t < NTR; ++t) still = std::max(still, diff(play(t, 0, .25f, false), play(t, 1, .25f, false))); ok(still == 0, "the kick's TUNE leaves the other seven alone", still, 0);
       const double k = diff(play(KICK, .25f, 0, false), play(KICK, .25f, 1, false)), f = diff(play(FM, .25f, 0, false), play(FM, .25f, 1, false)), p = diff(play(PERC, .25f, 0, false), play(PERC, .25f, 1, false)), l = diff(play(KICK, .25f, .25f, false), play(KICK, .25f, .25f, true)); ok(k == 0 && f > .05 && p > .02, "KEY moves FM and PERC, not the kick", f, p); ok(l > .05, "the lane of the kick's TUNE is played", l, .05); }
+    /* 9e the trig conditions: a pattern of 4 steps, 16 rounds; which rounds does step 1 play */
+    { using Setup = std::function<void(Engine &, Pattern &)>;
+      auto rounds = [](int t, const Setup &set, const std::function<void(Engine &, int)> &each = {}, double startAt = 0) { Rig g(48000, 0); auto &e = *g.e; auto &p = e.proj.pat[0]; p.clear(); p.len = 4; e.songMode = false; e.curPat = 0; set(e, p); e.playing = true; e.locate(startAt); std::string s; uint32_t was = 0; const double r = 60.0 / 127 / 4 * 4; for (int i = 0; i < 16; ++i) { if (each) each(e, i); g.run(i == 0 ? r - .02 : r); s += e.hits[t] != was ? 'x' : '.'; was = e.hits[t]; } return s; };
+      auto is = [](const std::string &a, const char *want, const char *what) { ok(a == want, (std::string(what) + " " + a).c_str()); };
+      auto one = [](int cond) { return [cond](Engine &, Pattern &p) { p.s[KICK][0] = {100, 100, 1, (uint8_t)cond}; }; };
+      bool all = true; for (int b = 2; b <= 8; ++b) for (int a = 1; a <= b; ++a) { const auto s = rounds(KICK, one(condOf(a, b))); int x = 0, y = 0; all &= condRatio(condOf(a, b), x, y) && x == a && y == b && condText(condOf(a, b)) == std::to_string(a) + ":" + std::to_string(b); for (int i = 0; i < 16; ++i) all &= (s[(size_t)i] == 'x') == (i % b == a - 1); } ok(all, "all 35 ratios 1:2 to 8:8 play in their rounds");
+      is(rounds(KICK, one(0)), "xxxxxxxxxxxxxxxx", "no condition"); is(rounds(KICK, one(C_FIRST)), "x...............", "1ST"); is(rounds(KICK, one(C_NFIRST)), ".xxxxxxxxxxxxxxx", "not 1ST");
+      is(rounds(KICK, one(C_FILL)), "................", "FILL, no fill"); auto knob = [&](int c) { return [c](Engine &e, Pattern &p) { e.par[gp(FILL)] = .5f; p.s[KICK][0] = {100, 100, 1, (uint8_t)c}; }; };
+      is(rounds(KICK, knob(C_FILL)), "..............xx", "FILL, the knob's fill"); is(rounds(KICK, knob(C_NFILL)), "xxxxxxxxxxxxxx..", "not FILL");
+      auto hold = [](Engine &e, int i) { e.par[gp(FILLNOW)] = i >= 4 && i < 7 ? 1.0f : 0.0f; }; is(rounds(KICK, one(C_FILL), hold), "....xxx.........", "FILL, the button held");
+      /* the button: a pattern with FILL steps of its own plays just those, one without gets a fill made up */
+      auto sn = [](bool own) { return [own](Engine &, Pattern &p) { p.s[KICK][0] = {100, 100, 1, 0}; if (own) p.s[SNARE][1] = {100, 100, 1, C_FILL}; }; }; auto cnt = [](const std::string &s) { return (int)std::count(s.begin(), s.end(), 'x'); }; auto held = [](Engine &e, int) { e.par[gp(FILLNOW)] = 1; };
+      is(rounds(CLAP, sn(true), held), "................", "own FILL steps: nothing made up"); { const auto s = rounds(SNARE, sn(false), held); ok(cnt(s) > 8, ("no FILL steps: a fill made up " + s).c_str(), cnt(s)); } is(rounds(SNARE, sn(false)), "................", "not held: nothing added");
+      auto two = [](int c0, int prob, int c1, int t1) { return [=](Engine &, Pattern &p) { p.s[KICK][0] = {100, (uint8_t)prob, 1, (uint8_t)c0}; p.s[t1][1] = {100, 100, 1, (uint8_t)c1}; }; };
+      is(rounds(SNARE, two(condOf(2, 4), 100, C_NEI, SNARE)), ".x...x...x...x..", "NEI"); is(rounds(SNARE, two(condOf(2, 4), 100, C_NNEI, SNARE)), "x.xxx.xxx.xxx.xx", "not NEI");
+      { bool good = true; int mix = 0; for (int c : {(int)C_PRE, (int)C_NPRE}) { Rig g(48000, 0); auto &e = *g.e; auto &p = e.proj.pat[0]; p.clear(); p.len = 4; e.songMode = false; e.curPat = 0; two(0, 50, c, KICK)(e, p); e.playing = true; for (int i = 0; i < 24; ++i) { const double q = 60.0 / 127 / 4; uint32_t h = e.hits[KICK]; g.run(i == 0 ? q - .02 : q); const bool a = e.hits[KICK] != h; h = e.hits[KICK]; g.run(3 * q); const bool b = e.hits[KICK] != h; good &= b == (c == C_PRE ? a : !a); mix += a; } } ok(good && mix > 10 && mix < 38, "PRE follows the 50 % step, not PRE fills its gaps", mix); }
+      /* the pattern put on in round 7 begins its own first round there; STOP and PLAY begin again; a song counts inside the part */
+      is(rounds(KICK, [](Engine &e, Pattern &p) { p.s[KICK][2] = {100, 100, 1, C_FIRST}; e.proj.pat[1] = p; p.clear(); p.len = 4; }, [](Engine &e, int i) { e.curPat = i >= 6 ? 1 : 0; }), "......x.........", "1ST after a pattern change");
+      { Rig g(48000, 0); auto &e = *g.e; auto &p = e.proj.pat[0]; p.clear(); p.s[KICK][0] = {100, 100, 1, C_FIRST}; e.songMode = false; e.curPat = 0; bool good = true; for (int i = 0; i < 3; ++i) { const uint32_t h = e.hits[KICK]; e.playing = true; e.locate(0); g.run(4); good &= e.hits[KICK] == h + 1; e.playing = false; g.run(i == 1 ? 8 : .2); } ok(good, "1ST plays again after STOP and PLAY"); }
+      { Rig g(48000, 0); auto &e = *g.e; auto &p = e.proj.pat[0]; p.clear(); p.s[KICK][0] = {100, 100, 1, (uint8_t)condOf(1, 4)}; p.s[SNARE][0] = {100, 100, 1, C_FIRST}; e.proj.song.parts.assign(2, Part()); for (auto &x : e.proj.song.parts) { x.pat = 0; x.blocks = 1; for (auto &m : x.on) m = 255; } e.songMode = true; e.playing = true; g.run(60.0 / 127 / 4 * 256 - .02); ok(e.hits[KICK] == 4 && e.hits[SNARE] == 2, "a song: rounds count from the start of the part", e.hits[KICK], e.hits[SNARE]); }
+      /* D4WN plays the steps: what fails its condition stays silent, PRE knows what its dice said */
+      { Rig g(48000, 0); auto &e = *g.e; auto &p = e.proj.pat[0]; p.clear(); p.len = 4; p.s[KICK][0] = {100, 100, 1, (uint8_t)condOf(2, 2)}; p.s[SNARE][0] = {100, 50, 1, 0}; p.s[SNARE][2] = {100, 100, 1, C_NPRE}; e.host = true; e.playing = true; const double q = 60.0 / 127 / 4; bool good = true; std::string s;
+        for (int i = 0; i < 64; ++i) { const int in = i % 4, rd = i / 4; const uint32_t k = e.hits[KICK], n = e.hits[SNARE]; const bool dice = rd % 3 == 0; if (in == 0) { e.hostHit(0, KICK, .8f); if (dice) e.hostHit(0, SNARE, .8f); } if (in == 2) e.hostHit(0, SNARE, .8f); g.run(q); if (in == 0) { good &= (e.hits[KICK] != k) == (rd % 2 == 1) && (e.hits[SNARE] != n) == dice; } if (in == 2) { good &= (e.hits[SNARE] != n) == !dice; s += e.hits[SNARE] != n ? 'x' : '.'; } } ok(good, ("conditions with D4WN leading " + s).c_str()); }
+    }
     /* 10 quiet when nothing plays */
     { Rig g(48000, 0); g.e->playing = true; g.run(1); g.e->playing = false; g.run(14); float m = 0; for (size_t i = g.l.size() - 4800; i < g.l.size(); ++i) m = std::max(m, std::fabs(g.l[i])); ok(m < 1e-4, "stopped: silence", m, 1e-4); }
     printf(bad ? "%d FAILED\n" : "all fine\n", bad); return bad ? 1 : 0;
