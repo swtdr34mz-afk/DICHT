@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.6
 - Trig conditions: right click a step, Condition. Every 2nd to 8th round (1:2 to 8:8), only the first round (1ST), only during a fill (FILL), after the track's last condition (PRE) or the one of the track above (NEI), and the opposite of each. The step shows it
 - FILL button beside PLAY: hold it for a fill. A pattern with FILL steps plays those, any other gets a fill made up. Right click: MIDI Learn
 - UNDO and REDO now take back RANDOM and a change of the kit, sound included
