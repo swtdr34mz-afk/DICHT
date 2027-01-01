@@ -39,8 +39,10 @@ const DP DR[7][4] = {
 const float GX[3][4][8] = {
     {{.018f, .070f, 3.6f, .04f, .20f, .03f, .40f, .24f}, {.021f, .085f, 5.0f, .10f, .32f, .07f, .52f, .28f}, {.024f, .100f, 6.6f, .18f, .46f, .12f, .64f, .32f}, {.029f, .118f, 9.0f, .28f, .62f, .22f, .74f, .36f}},
     {{.026f, .095f, 4.5f, .10f, .15f, .05f, .18f, .10f}, {.029f, .115f, 6.5f, .20f, .28f, .11f, .22f, .12f}, {.032f, .135f, 9.0f, .32f, .42f, .18f, .26f, .14f}, {.038f, .160f, 13.0f, .42f, .60f, .30f, .30f, .16f}},
-    {{.046f, .200f, .9f, .05f, .05f, .12f, .05f, .03f}, {.053f, .250f, 1.15f, .15f, .09f, .22f, .07f, .035f}, {.060f, .300f, 1.45f, .25f, .14f, .32f, .09f, .04f}, {.070f, .360f, 2.0f, .36f, .22f, .46f, .11f, .05f}}};
+    {{.046f, .125f, .9f, .05f, .05f, .12f, .05f, .03f}, {.053f, .155f, 1.15f, .15f, .09f, .22f, .07f, .035f}, {.060f, .190f, 1.45f, .25f, .14f, .32f, .09f, .04f}, {.070f, .240f, 2.0f, .36f, .22f, .46f, .11f, .05f}}};
 /* a knob with its sound's own value in the middle, off on the left, and on the right always enough to be heard */
+/* RUMBLE under each kick: as loud as under GIANT its echoes were heard as a second hit under the others */
+static const float RU[4] = {1, .42f, .75f, .62f};
 static const float KL[4] = {1, 1.12f, 1, 1};   /* as loud as GIANT */
 static inline float up(float base, float e, float top) { return e <= .5f ? base * 2.0f * e : mixf(base, std::max(top, 2.0f * base), 2.0f * e - 1.0f); }
 void KickV::start(const Common &c, const float *e, float v, float hz)
@@ -399,7 +401,7 @@ void Engine::render(float *L, float *R, float *const *outs, int n)
         }
         /* RUMBLE: the kick again two and three sixteenths later, through a dark hall, pressed, breathing against the kick */
         {
-            const float ru = par[tp(KICK, F8)]; rDrive += (ru - rDrive) * ka * .2f;
+            const float ru = par[tp(KICK, F8)] * RU[choice(par[tp(KICK, ENGINE)], 4)]; rDrive += (ru - rDrive) * ka * .2f;
             kd[(size_t)kw] = kickOut; const int kn = (int)kd.size(); auto tap = [&](float s) { int k = kw - (int)std::min(s * stepS, (float)kn - 2.0f); if (k < 0) k += kn; return kd[(size_t)k]; };
             const float in = kickOut * .8f + tap(2) * .4f + tap(3) * .8f; if (++kw >= kn) kw = 0;
             float a = 0, b = 0; rhall.run(in, 1.5f, 160.0f, a, b, .7f, .004f);

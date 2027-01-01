@@ -12,7 +12,7 @@ static const char *const ENG[NTR][4] = {{"GIANT", "CONCRETE", "RUST", "HOLLOW"},
 static const int NENG[NTR] = {4, 3, 3, 3, 3, 3, 4, 1};
 const char *engineName(int t, int e) { return ENG[t][std::clamp(e, 0, NENG[t] - 1)]; }
 int engineCount(int t) { return NENG[t]; }
-const KickBase &kickBase(int e) { static const KickBase K[4] = {{200, .040, .150}, {300, .024, .100}, {230, .032, .135}, {95, .060, .300}}; return K[std::clamp(e, 0, 3)]; }
+const KickBase &kickBase(int e) { static const KickBase K[4] = {{200, .040, .150}, {300, .024, .100}, {230, .032, .135}, {95, .060, .190}}; return K[std::clamp(e, 0, 3)]; }
 static const char *const NOTE[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
 static std::vector<Info> make()
