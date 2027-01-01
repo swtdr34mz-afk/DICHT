@@ -45,6 +45,7 @@ public:
     const dt::Project &project() const { return pr; }
     void edit(const std::function<void(dt::Project &)> &f, bool newStep = true);   /* newStep false: joins the undo step before (a drag) */
     bool undo(); bool redo();
+    void setMany(const std::vector<std::pair<int, float>> &v);                    /* knobs in one go, one UNDO step (RANDOM) */
     bool canUndo() const { return !undos.empty(); } bool canRedo() const { return !redos.empty(); }
     std::atomic<int> curPat{0};
     int shownPattern() const { return songMode.load() && playing() ? patNow.load() : curPat.load(); }
@@ -90,7 +91,7 @@ private:
     static BusesProperties buses(); static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     juce::AudioProcessorValueTreeState apvts; std::vector<juce::RangedAudioParameter *> prm; std::vector<std::atomic<float> *> raw;
     dt::Project pr; juce::SpinLock lock; uint32_t dirty = 0; bool songDirty = false;
-    struct Snap { std::vector<std::pair<int, std::shared_ptr<dt::Pattern>>> pats; dt::Song song; }; std::vector<Snap> undos, redos;
+    struct Snap { std::vector<std::pair<int, std::shared_ptr<dt::Pattern>>> pats; dt::Song song; std::vector<std::pair<int, float>> par; int kit = -1; }; Snap back(const Snap &s) const; void apply(const Snap &s); std::vector<Snap> undos, redos;
     static void restore(dt::Project &, const Snap &); Snap diff(const dt::Project &from, const dt::Project &to) const;
     juce::ValueTree state(bool kitOnly); void load(const juce::ValueTree &, bool kitOnly); void all() { const juce::SpinLock::ScopedLockType l(lock); dirty = 0xffff; songDirty = true; ++changes; }
     std::atomic<float> pad[dt::NTR];

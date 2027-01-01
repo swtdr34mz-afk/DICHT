@@ -153,15 +153,20 @@ void DtProcessor::edit(const std::function<void(Project &)> &f, bool newStep)
     { const juce::SpinLock::ScopedLockType l(lock); for (auto &x : s.pats) { pr.pat[x.first] = now->pat[x.first]; dirty |= 1u << x.first; } std::swap(pr.song.parts, now->song.parts); songDirty = true; }
     ++changes;
 }
-bool DtProcessor::undo()
+/* what takes s back: the patterns and the song, and the knobs s holds */
+DtProcessor::Snap DtProcessor::back(const Snap &s) const
 {
-    if (undos.empty()) return false; Snap s = undos.back(); undos.pop_back(); auto n = std::make_unique<Project>(pr); restore(*n, s); redos.push_back(diff(pr, *n));
-    { const juce::SpinLock::ScopedLockType l(lock); restore(pr, s); } all(); return true;
+    auto n = std::make_unique<Project>(pr); restore(*n, s); Snap b = diff(pr, *n); for (auto &x : s.par) b.par.push_back({x.first, value(x.first)}); if (s.kit >= 0) b.kit = curKit; return b;
 }
-bool DtProcessor::redo()
+void DtProcessor::apply(const Snap &s)
 {
-    if (redos.empty()) return false; Snap s = redos.back(); redos.pop_back(); auto n = std::make_unique<Project>(pr); restore(*n, s); undos.push_back(diff(pr, *n));
-    { const juce::SpinLock::ScopedLockType l(lock); restore(pr, s); } all(); return true;
+    { const juce::SpinLock::ScopedLockType l(lock); restore(pr, s); } for (auto &x : s.par) setValue(x.first, x.second); if (s.kit >= 0 && s.kit < getNumPrograms()) curKit = s.kit; all();
+}
+bool DtProcessor::undo() { if (undos.empty()) return false; const Snap s = undos.back(); undos.pop_back(); redos.push_back(back(s)); apply(s); return true; }
+bool DtProcessor::redo() { if (redos.empty()) return false; const Snap s = redos.back(); redos.pop_back(); undos.push_back(back(s)); apply(s); return true; }
+void DtProcessor::setMany(const std::vector<std::pair<int, float>> &v)
+{
+    edit([](Project &) {}); for (auto &x : v) { undos.back().par.push_back({x.first, value(x.first)}); } for (auto &x : v) setValue(x.first, x.second); ++changes;
 }
 /* what the host (D4WN's BEAT) changed: into the patterns, not into UNDO (the host has its own) */
 void DtProcessor::drainHost()
@@ -173,7 +178,7 @@ void DtProcessor::drainHost()
             const HostRow &h = hostBuf[(size_t)(i < x ? a + i : b + i - x)];
             if (h.kind == 3) { pr.pat[h.to] = pr.pat[h.pat]; dirty |= 1u << h.to; continue; }
             auto &p = pr.pat[h.pat]; p.len = juce::jlimit(1, NSTEP, h.len); dirty |= 1u << h.pat;
-            for (int s = 0; s < h.len; ++s) { auto &q = p.s[h.to][s]; q.vel = h.vel[s]; if (h.vel[s] != 0) q.prob = h.prob[s]; }
+            for (int s = 0; s < h.len; ++s) { auto &q = p.s[h.to][s]; if (q.vel == 0) q.cond = 0; q.vel = h.vel[s]; if (h.vel[s] != 0) q.prob = h.prob[s]; }
         }
     }
     hostFifo.finishedRead(x + y); ++changes;
@@ -223,14 +228,15 @@ bool DtProcessor::saveKit(const juce::String &name)
 void DtProcessor::setCurrentProgram(int i)
 {
     if (i < 0 || i >= getNumPrograms() || i == curKit) return;
-    if (i < kits()) { auto n = std::make_unique<Project>(); float q[NP]; kit(i, q, *n); q[gp(MASTER)] = value(gp(MASTER)); edit([&](Project &p) { p = *n; }); for (int p = 0; p < NP; ++p) if (prm[(size_t)p] != nullptr) prm[(size_t)p]->setValueNotifyingHost(q[p]); }
-    else if (auto x = juce::parseXML(kitFolder().getChildFile(userKits[i - kits()] + ".dicht"))) { edit([](Project &) {}); load(juce::ValueTree::fromXml(*x), true); }
+    auto knobs = [this] { auto &u = undos.back(); u.kit = curKit; for (int p = 0; p < NP; ++p) if (prm[(size_t)p] != nullptr && p != gp(FILLNOW)) u.par.push_back({p, value(p)}); };   /* a kit change is taken back whole */
+    if (i < kits()) { auto n = std::make_unique<Project>(); float q[NP]; kit(i, q, *n); q[gp(MASTER)] = value(gp(MASTER)); edit([&](Project &p) { p = *n; }); knobs(); for (int p = 0; p < NP; ++p) if (prm[(size_t)p] != nullptr) prm[(size_t)p]->setValueNotifyingHost(q[p]); }
+    else if (auto x = juce::parseXML(kitFolder().getChildFile(userKits[i - kits()] + ".dicht"))) { edit([](Project &) {}); knobs(); load(juce::ValueTree::fromXml(*x), true); }
     curKit = i; ++changes;
 }
 static juce::String packPattern(const Pattern &p)
 {
     juce::StringArray a; a.add(juce::String(p.len));
-    for (int t = 0; t < NTR; ++t) for (int s = 0; s < NSTEP; ++s) { const auto &x = p.s[t][s]; if (x.vel != 0 || x.prob != 100 || x.rat != 1) a.add("s" + juce::String(t) + "," + juce::String(s) + "," + juce::String(x.vel) + "," + juce::String(x.prob) + "," + juce::String(x.rat)); }
+    for (int t = 0; t < NTR; ++t) for (int s = 0; s < NSTEP; ++s) { const auto &x = p.s[t][s]; if (x.vel != 0 || x.prob != 100 || x.rat != 1 || x.cond != 0) a.add("s" + juce::String(t) + "," + juce::String(s) + "," + juce::String(x.vel) + "," + juce::String(x.prob) + "," + juce::String(x.rat) + (x.cond ? "," + juce::String(x.cond) : juce::String())); }
     for (int t = 0; t < NTR; ++t) for (int k = 0; k < NTP; ++k) if (p.hasLane(t, k)) for (int s = 0; s < NSTEP; ++s) if (!std::isnan(p.lock[t][k][s])) a.add("l" + juce::String(info(tp(t, k)).id) + "," + juce::String(s) + "," + juce::String(p.lock[t][k][s], 4));
     return a.joinIntoString(";");
 }
@@ -239,7 +245,7 @@ static void unpackPattern(const juce::String &t, Pattern &p)
     p.clear(); auto a = juce::StringArray::fromTokens(t, ";", ""); if (a.isEmpty()) return; p.len = juce::jlimit(1, NSTEP, a[0].getIntValue());
     for (int i = 1; i < a.size(); ++i) {
         auto f = juce::StringArray::fromTokens(a[i].substring(1), ",", "");
-        if (a[i][0] == 's' && f.size() >= 5) { const int tr = f[0].getIntValue(), s = f[1].getIntValue(); if (tr >= 0 && tr < NTR && s >= 0 && s < NSTEP) p.s[tr][s] = {(uint8_t)juce::jlimit(0, 127, f[2].getIntValue()), (uint8_t)juce::jlimit(0, 100, f[3].getIntValue()), (uint8_t)juce::jlimit(1, 4, f[4].getIntValue())}; }
+        if (a[i][0] == 's' && f.size() >= 5) { const int tr = f[0].getIntValue(), s = f[1].getIntValue(); if (tr >= 0 && tr < NTR && s >= 0 && s < NSTEP) p.s[tr][s] = {(uint8_t)juce::jlimit(0, 127, f[2].getIntValue()), (uint8_t)juce::jlimit(0, 100, f[3].getIntValue()), (uint8_t)juce::jlimit(1, 4, f[4].getIntValue()), (uint8_t)(f.size() > 5 ? juce::jlimit(0, (int)NCOND - 1, f[5].getIntValue()) : 0)}; }
         else if (a[i][0] == 'l' && f.size() >= 3) { const int s = f[1].getIntValue(); for (int q = 0; q < NTR * NTP; ++q) if (f[0] == juce::String(info(q).id) && s >= 0 && s < NSTEP) p.lock[q / NTP][q % NTP][s] = juce::jlimit(0.0f, 1.0f, f[2].getFloatValue()); }
     }
 }
@@ -261,7 +267,7 @@ void DtProcessor::load(const juce::ValueTree &v, bool kitOnly)
 {
     if (!v.hasType("DICHTSTATE")) return;
     const auto q = v.getChildWithName("PARAMS");
-    for (int p = 0; p < NP; ++p) if (prm[(size_t)p] != nullptr) { const juce::Identifier id{juce::String(info(p).id)}; const float x = q.hasProperty(id) ? (float)q[id] : p == gp(KEY) ? (float)q.getProperty(juce::Identifier(juce::String(info(tp(KICK, E2)).id)), info(p).def) /* before 1.3 the kick's TUNE was the key */ : info(p).def; prm[(size_t)p]->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, x)); }
+    for (int p = 0; p < NP; ++p) if (prm[(size_t)p] != nullptr) { const juce::Identifier id{juce::String(info(p).id)}; const float x = p == gp(FILLNOW) ? 0.0f /* held, never kept */ : q.hasProperty(id) ? (float)q[id] : p == gp(KEY) ? (float)q.getProperty(juce::Identifier(juce::String(info(tp(KICK, E2)).id)), info(p).def) /* before 1.3 the kick's TUNE was the key */ : info(p).def; prm[(size_t)p]->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, x)); }
     auto n = std::make_unique<Project>();
     for (const auto &c : v) {
         if (c.hasType("PATTERN")) { const int i = c["n"]; if (i >= 0 && i < NPAT) unpackPattern(c["d"].toString(), n->pat[i]); }
@@ -303,11 +309,12 @@ void DtProcessor::exportAudio(const juce::File &target, bool stems, std::functio
 bool DtProcessor::exportMidi(const juce::File &f) const
 {
     juce::MidiMessageSequence s; const bool song = songMode.load() && !pr.song.parts.empty();
-    const long steps = song ? (long)pr.song.bars() * 16 : (long)pr.pat[curPat.load()].len; const double sw = value(gp(SWING)) * .5; juce::Random rnd(1);
+    const long steps = song ? (long)pr.song.bars() * 16 : (long)pr.pat[curPat.load()].len * (pr.pat[curPat.load()].anyCond() ? 8 : 1); Trigs trigs; bool plays[NTR];   /* with conditions: 8 rounds, as 1:8 needs */ const double sw = value(gp(SWING)) * .5; juce::Random rnd(1);
     s.addEvent(juce::MidiMessage::tempoMetaEvent((int)(60000000.0 / bpmNow.load())), 0);
     for (long k = 0; k < steps; ++k) {
-        int pi = curPat.load(), in = (int)(k % juce::jmax(1, pr.pat[pi].len)); unsigned mask = 255; if (song) { int ins = 0; const auto &p = pr.song.parts[(size_t)pr.song.at((int)(k / 128), ins)]; pi = p.pat; mask = p.on[ins]; in = (int)((k % 128 + 128L * ins) % juce::jmax(1, pr.pat[pi].len)); }
-        for (int t = 0; t < NTR; ++t) { const auto &x = pr.pat[pi].s[t][in]; if (x.vel == 0 || !(mask & (1u << t)) || (x.prob < 100 && rnd.nextInt(100) >= x.prob)) continue; const double o = (k & 1) ? sw : 0; for (int r = 0; r < x.rat; ++r) { const double at = ((double)k + o + (1 - o) * r / x.rat) * 240.0; s.addEvent(juce::MidiMessage::noteOn(10, NOTE[t], (juce::uint8)x.vel), at); s.addEvent(juce::MidiMessage::noteOff(10, NOTE[t]), at + 200.0 / x.rat); } }
+        int pi = curPat.load(), in = (int)(k % juce::jmax(1, pr.pat[pi].len)); unsigned mask = 255; long loop = k / juce::jmax(1, pr.pat[pi].len); if (song) { int ins = 0; const auto &p = pr.song.parts[(size_t)pr.song.at((int)(k / 128), ins)]; pi = p.pat; mask = p.on[ins]; in = (int)((k % 128 + 128L * ins) % juce::jmax(1, pr.pat[pi].len)); loop = (k % 128 + 128L * ins) / juce::jmax(1, pr.pat[pi].len); }
+        trigs.run(pr.pat[pi], in, loop, loop == 0, value(gp(FILL)) > .01f && k % 64 >= 56, [&](int c) { return rnd.nextInt(100) < c; }, plays);
+        for (int t = 0; t < NTR; ++t) { const auto &x = pr.pat[pi].s[t][in]; if (!plays[t] || !(mask & (1u << t))) continue; const double o = (k & 1) ? sw : 0; for (int r = 0; r < x.rat; ++r) { const double at = ((double)k + o + (1 - o) * r / x.rat) * 240.0; s.addEvent(juce::MidiMessage::noteOn(10, NOTE[t], (juce::uint8)x.vel), at); s.addEvent(juce::MidiMessage::noteOff(10, NOTE[t]), at + 200.0 / x.rat); } }
     }
     s.updateMatchedPairs(); juce::MidiFile m; m.setTicksPerQuarterNote(960); m.addTrack(s); f.deleteFile(); auto os = f.createOutputStream(); return os != nullptr && m.writeTo(*os);
 }

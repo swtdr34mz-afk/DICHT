@@ -142,7 +142,13 @@ void Face::viewPattern()
         const int s = pg * 16 + i; const R r(CX(i), RY(t) - 17, CW, 34); const auto &x = P.s[t][s]; const bool in = s < P.len; float v = x.vel ? .24f + .76f * std::pow((float)x.vel / 127.0f, 1.6f) : 0; if (m) v *= .35f;
         if (!in) { frameR(r, 0xff181818, 1); continue; } stepBox(r, v, t * 16 + i);
         if (i == now && !x.vel) frameR(r, 0x30ffffff, 1);
-        if (x.vel) { for (int k = 1; k < x.rat; ++k) rc(r.getX() + r.getWidth() * (float)k / (float)x.rat - 1.5f, r.getY() + 2, 3, r.getHeight() - 4, 0xff0b0b0b); if (x.prob < 100) T(juce::String(x.prob) + "%", r.getCentreX(), r.getCentreY(), {17, 0, 'c', v > .45f ? 0xff0a0a0a : WH, true}); }
+        if (x.vel) {
+            /* chance, condition: one line or two; the ratchet's cuts then shrink to ticks at the bottom */
+            const juce::uint32 ink = v > .5f ? 0xff0a0a0a : WH; const bool pc = x.prob < 100, cd = x.cond != 0, rt = x.rat > 1; const float cy = r.getCentreY() - (rt && (pc || cd) ? 3.5f : 0);
+            for (int k = 1; k < x.rat; ++k) { const float rx = r.getX() + r.getWidth() * (float)k / (float)x.rat - 1.5f; if (pc || cd) rc(rx, r.getBottom() - 8, 3, 6, ink); else rc(rx, r.getY() + 2, 3, r.getHeight() - 4, 0xff0b0b0b); }
+            if (pc && cd) { T(juce::String(condText(x.cond)), r.getCentreX(), cy - (rt ? 6 : 7), {rt ? 13.5f : 15, 0, 'c', ink, true}); T(juce::String(x.prob) + "%", r.getCentreX(), cy + (rt ? 6 : 8), {rt ? 13.5f : 15, 0, 'c', ink, true}); }
+            else if (pc || cd) T(cd ? juce::String(condText(x.cond)) : juce::String(x.prob) + "%", r.getCentreX(), cy, {17, 0, 'c', ink, true});
+        }
         zone(r.expanded(0, 4), STEP, t, s, {}, "STEP"); } }
 }
 void Face::viewSong()
@@ -215,7 +221,7 @@ void Face::foot()
     auto turn = [this, mix, fm, t](int d) { if (mix) pr.setValue(gp(ROOM), (float)((choice(pr.value(gp(ROOM)), 3) + d + 3) % 3) / 2.0f); else if (fm) pr.setValue(tp(FM, E1), (float)(((int)std::lround(pr.value(tp(FM, E1)) * 11) + d + 12) % 12) / 11.0f); else if (engineCount(t) > 1) { const int n = engineCount(t); pr.setValue(tp(t, ENGINE), (float)((choice(pr.value(tp(t, ENGINE)), n) + d + n) % n) / (float)(n - 1)); } if (!mix && !pr.playing()) pr.hit(t, .9f); };
     tri(ML + 15, 1091, 6.5f, -.72f, 0xffa0a0a0); tri(ML + 147, 1091, 6.5f, .72f, 0xffa0a0a0); zone({ML, 1072, 81, 38}, BTN, -1, -1, [turn](auto &) { turn(-1); }); zone({ML + 81, 1072, 81, 38}, BTN, -1, -1, [turn](auto &) { turn(1); });
     if (mix) box({ML, 1122, 162, 32}, "MUTES OFF", [this](auto &) { for (int k = 0; k < NTR; ++k) for (int p : {MUTE, SOLO}) if (pr.value(tp(k, p)) >= .5f) pr.setValue(tp(k, p), 0); });
-    else if (view() == 1) box({ML, 1122, 162, 32}, "RANDOM", [this, t](auto &) { juce::Random r; for (int k = E1; k <= E7; ++k) if (!(t == KICK && k == E2)) { const float d = info(tp(t, k)).def; pr.setValue(tp(t, k), t == FM ? r.nextFloat() : juce::jlimit(0.0f, 1.0f, d + (r.nextFloat() - .5f) * .7f)); } if (!pr.playing()) pr.hit(t, .9f); });
+    else if (view() == 1) box({ML, 1122, 162, 32}, "RANDOM", [this, t](auto &) { juce::Random r; std::vector<std::pair<int, float>> many; for (int k = E1; k <= E7; ++k) if (!(t == KICK && k == E2)) { const float d = info(tp(t, k)).def; many.push_back({tp(t, k), t == FM ? r.nextFloat() : juce::jlimit(0.0f, 1.0f, d + (r.nextFloat() - .5f) * .7f)}); } pr.setMany(many); if (!pr.playing()) pr.hit(t, .9f); });
     else box({ML, 1122, 162, 32}, "EDIT SOUND", [this](auto &) { setView(1); });
     static const char *const CP[3][3] = {{"ENVELOPE", "FILTER", "SEND"}, {"ATTACK", "ROOM", "LOW END"}, {"HALL + DELAY", "DELAY TIME", "SUM"}}; const int w = mix ? 2 : kick ? 1 : 0; const float VX[3] = {236, 762, 1150}, X[8] = {322, 442, 562, 682, 848, 968, 1236, 1356};
     for (int i = 0; i < 3; ++i) { vline(VX[i], 1036, 1176); T(CP[w][i], VX[i] + 26, 1040, {17, 2.4f, 'l', LO}); }
@@ -223,7 +229,8 @@ void Face::foot()
     const int op = mix ? gp(DTIME) : tp(t, OPT); for (int i = 0; i < 3; ++i) { const float y = 1070 + (float)i * 33; const bool on = choice(pr.value(op), 3) == i; led(1040, y, on, 15); T(pr.textFor(op, (float)i / 2), 1060, y, {19.5f, 1.4f, 'l', on ? WH : 0xff9c9c9c}); zone({1028, y - 16, 116, 32}, BTN, op, -1, [this, op, i](auto &) { pr.setValue(op, (float)i / 2); }); }
     vline(1424, 1036, 1176); const bool pl = pr.playing(); const R r(1450, 1050, 180, 68); if (pl) { glow(r, .5f, 9); rc(1450, 1050, 180, 68, 0xff191919); frameR(r, 0xffd8d8d8, 1.6f); glow({1494, 1078, 12, 12}, .7f, 8); } else frameR(r, 0xff4a4a4a, 1.4f);
     if (pl) { rc(1489, 1074, 20, 20, WH); T("STOP", 1524, 1084, {25, 2, 'l', WH}); } else { tri(1500, 1084, 11, .9f, pl ? WH : HI); T("PLAY", 1524, 1084, {25, 2, 'l', pl ? WH : HI}); } zone(r, BTN, -1, -1, [this](auto &) { pr.togglePlay(); }, pl ? "STOP" : "PLAY");
-    box({1450, 1132, 84, 34}, "REC", [this](auto &) { pr.rec = !pr.rec.load(); if (pr.rec.load() && pr.songMode.load()) { pr.songMode = false; message("REC PLAYS INTO THE PATTERN"); } }, pr.rec.load()); box({1546, 1132, 84, 34}, "TAP", [this](auto &) { pr.tap(); });
+    box({1450, 1132, 50, 34}, "REC", [this](auto &) { pr.rec = !pr.rec.load(); if (pr.rec.load() && pr.songMode.load()) { pr.songMode = false; message("REC PLAYS INTO THE PATTERN"); } }, pr.rec.load()); box({1508, 1132, 50, 34}, "TAP", [this](auto &) { pr.tap(); });
+    box({1566, 1132, 64, 34}, "FILL", {}, pr.value(gp(FILLNOW)) >= .5f, "FILL NOW"); zs.back().k = HOLD; zs.back().a = gp(FILLNOW);
 }
 void Face::util()
 {
@@ -237,7 +244,7 @@ void Face::util()
 /* ---------------------------------------------------------------- the hand */
 void Face::setView(int v) { pr.uiView = juce::jlimit(0, 3, v); repaint(); }
 const Face::Zone *Face::at(juce::Point<float> p) const { for (auto i = zs.rbegin(); i != zs.rend(); ++i) if (i->r.contains(p)) return &*i; return nullptr; }
-void Face::setStep(int t, int s, int vel, bool first) { const int sp = pr.shownPattern(); pr.edit([=](Project &q) { auto &x = q.pat[sp].s[t][s]; if (x.vel == 0 && vel > 0) { x.prob = 100; x.rat = 1; } x.vel = (juce::uint8)juce::jlimit(0, 127, vel); }, first); }
+void Face::setStep(int t, int s, int vel, bool first) { const int sp = pr.shownPattern(); pr.edit([=](Project &q) { auto &x = q.pat[sp].s[t][s]; if (x.vel == 0 && vel > 0) { x.prob = 100; x.rat = 1; x.cond = 0; } x.vel = (juce::uint8)juce::jlimit(0, 127, vel); }, first); }
 void Face::setLane(int s, float v, bool first) { const int t = pr.sel.load(), k = pr.lane[t], sp = pr.shownPattern(); const auto &i = info(tp(t, k)); if (!std::isnan(v)) { v = juce::jlimit(0.0f, 1.0f, v); if (i.steps > 1) v = std::round(v * (float)(i.steps - 1)) / (float)(i.steps - 1); } pr.edit([=](Project &q) { q.pat[sp].lock[t][k][s] = v; }, first); }
 void Face::setCell(int t, int b, bool on, bool first) { pr.edit([=](Project &q) { int in = 0; const int i = q.song.at(b, in); if (i >= 0) { auto &m = q.song.parts[(size_t)i].on[in]; m = (juce::uint8)(on ? m | (1u << t) : m & ~(1u << t)); } }, first); }
 void Face::mouseDown(const juce::MouseEvent &e)
@@ -246,6 +253,7 @@ void Face::mouseDown(const juce::MouseEvent &e)
     switch (drag.k) {
     case BTN: { auto f = drag.fn; dragging = false; if (f) f(e); break; }
     case KNOB: case FADER: case SPOTS: { auto *q = pr.param(drag.a); if (menu) { dragging = false; swtd::MidiLearn::showMenuFor(*this, q); break; } if (e.mods.isCommandDown()) { dragging = false; break; } dragV = pr.value(drag.a); swtd::gestureBegin(q); if (drag.k == SPOTS) { mouseDrag(e); if (!pr.playing()) pr.hit(FM, .9f); } break; }
+    case HOLD: if (menu) { dragging = false; swtd::MidiLearn::showMenuFor(*this, pr.param(drag.a)); break; } swtd::gestureBegin(pr.param(drag.a)); pr.param(drag.a)->setValueNotifyingHost(1.0f); repaint(); break;
     case TOGGLE: dragging = false; if (menu) swtd::MidiLearn::showMenuFor(*this, pr.param(drag.a)); else pr.setValue(drag.a, pr.value(drag.a) >= .5f ? 0.0f : 1.0f); break;
     case STEP: { const int v = pr.project().pat[pr.shownPattern()].s[drag.a][drag.b].vel; if (menu) { dragging = false; pr.sel = drag.a; stepMenu(drag.a, drag.b); break; } if (drag.a != pr.sel.load() && v == 0) pr.sel = drag.a; dragVel = v; paintTo = v ? 0 : e.mods.isShiftDown() ? 127 : 96; began = v == 0; if (!v) setStep(drag.a, drag.b, paintTo, true); break; }
     case LANE: if (menu) { setLane(drag.a, std::numeric_limits<float>::quiet_NaN(), true); painting = true; dragVel = -1; } else { dragVel = 0; setLane(drag.a, 1.0f - (p.y - 755) / 78.0f, true); } break;
@@ -273,7 +281,8 @@ void Face::mouseDrag(const juce::MouseEvent &e)
 }
 void Face::mouseUp(const juce::MouseEvent &)
 {
-    if (!dragging) return; dragging = false; if (drag.k == KNOB || drag.k == FADER || drag.k == SPOTS) swtd::gestureEnd(pr.param(drag.a));
+    if (!dragging) return; dragging = false; if (drag.k == HOLD) { pr.param(drag.a)->setValueNotifyingHost(0.0f); swtd::gestureEnd(pr.param(drag.a)); }
+    else if (drag.k == KNOB || drag.k == FADER || drag.k == SPOTS) swtd::gestureEnd(pr.param(drag.a));
     else if (drag.k == STEP && !moved && dragVel) setStep(drag.a, drag.b, 0, true);
     repaint();
 }
@@ -295,15 +304,21 @@ bool Face::keyPressed(const juce::KeyPress &k)
     if (k == juce::KeyPress('z', c, 0)) return pr.undo(); if (k == juce::KeyPress('y', c, 0) || k == juce::KeyPress('z', c | juce::ModifierKeys::shiftModifier, 0)) return pr.redo();
     const int n = (int)k.getTextCharacter() - '1'; if (!k.getModifiers().isCommandDown() && n >= 0 && n < NTR) { pr.sel = n; pr.hit(n, .9f); return true; } return false;
 }
-swtd::Found Face::under(juce::Point<int> q) const { swtd::Found f; if (const Zone *z = at(q.toFloat() / scale())) { if (z->k == KNOB || z->k == FADER || z->k == SPOTS || z->k == TOGGLE) { f.param = pr.param(z->a); f.label = info(z->a).label; } else f.label = z->tip; } return f; }
+swtd::Found Face::under(juce::Point<int> q) const { swtd::Found f; if (const Zone *z = at(q.toFloat() / scale())) { if (z->k == KNOB || z->k == FADER || z->k == SPOTS || z->k == TOGGLE || z->k == HOLD) { f.param = pr.param(z->a); f.label = info(z->a).label; } else f.label = z->tip; } return f; }
 
 /* ---------------------------------------------------------------- the menus */
 static juce::PopupMenu::Options here(juce::Component &c) { return juce::PopupMenu::Options().withParentComponent(nullptr).withTargetComponent(&c).withMousePosition(); }
 void Face::stepMenu(int t, int s)
 {
     const int sp = pr.shownPattern(); const auto x = pr.project().pat[sp].s[t][s]; juce::PopupMenu m, a, b; m.addSectionHeader(juce::String(TRACK[t]) + "  STEP " + juce::String(s + 1)); m.addItem(1, "Accent", true, x.vel > 110); m.addItem(2, "Normal", true, x.vel > 60 && x.vel <= 110); m.addItem(3, "Ghost", true, x.vel > 0 && x.vel <= 60); m.addItem(4, "Off", true, x.vel == 0);
-    for (int p : {100, 90, 75, 50, 33, 25, 10}) a.addItem(100 + p, juce::String(p) + " %", true, x.prob == p); for (int r = 1; r <= 4; ++r) b.addItem(300 + r, r == 1 ? "Off" : juce::String(r) + " x", true, x.rat == r); m.addSubMenu("Chance", a); m.addSubMenu("Ratchet", b); m.addSeparator(); m.addItem(5, "Clear this track"); m.addItem(6, "Clear all automation of this track");
-    m.showMenuAsync(here(*this), [this, sp, t, s](int r) { if (r == 0) return; pr.edit([=](Project &q) { auto &P = q.pat[sp]; auto &y = P.s[t][s]; if (r <= 4) y.vel = (juce::uint8)(r == 1 ? 120 : r == 2 ? 88 : r == 3 ? 50 : 0); else if (r == 5) for (auto &z : P.s[t]) z = Step(); else if (r == 6) for (auto &l : P.lock[t]) for (float &f : l) f = std::numeric_limits<float>::quiet_NaN(); else { if (y.vel == 0) y.vel = 88; if (r > 300) y.rat = (juce::uint8)(r - 300); else y.prob = (juce::uint8)(r - 100); } }); repaint(); });
+    for (int p : {100, 90, 75, 50, 33, 25, 10}) a.addItem(100 + p, juce::String(p) + " %", true, x.prob == p); for (int r = 1; r <= 4; ++r) b.addItem(300 + r, r == 1 ? "Off" : juce::String(r) + " x", true, x.rat == r); m.addSubMenu("Chance", a); m.addSubMenu("Ratchet", b);
+    { juce::PopupMenu c; c.addItem(400, "Off", true, x.cond == 0); c.addSeparator();
+      static const char *const ORD[8] = {"1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"};
+      for (int n = 2; n <= 8; ++n) { juce::PopupMenu e; for (int k = 1; k <= n; ++k) e.addItem(400 + condOf(k, n), juce::String(k) + ":" + juce::String(n) + "   the " + ORD[k - 1] + " of " + juce::String(n) + " rounds", true, x.cond == condOf(k, n)); int ca = x.cond, a1 = 0, b1 = 0; c.addSubMenu("Every " + juce::String(n) + " rounds", e, true, nullptr, condRatio(ca, a1, b1) && b1 == n); }
+      c.addSeparator(); static const char *const CN[8] = {"1ST   only the first round", "!1ST   never in the first round", "FILL   only during a fill", "!FILL   never during a fill", "PRE   if this track's last condition played", "!PRE   if it did not", "NEI   if the track above's last condition played", "!NEI   if it did not"};
+      for (int k = 0; k < 8; ++k) c.addItem(400 + C_FIRST + k, CN[k], k < 6 || t > 0, x.cond == C_FIRST + k);
+      m.addSubMenu("Condition", c, true, nullptr, x.cond != 0); } m.addSeparator(); m.addItem(5, "Clear this track"); m.addItem(6, "Clear all automation of this track");
+    m.showMenuAsync(here(*this), [this, sp, t, s](int r) { if (r == 0) return; pr.edit([=](Project &q) { auto &P = q.pat[sp]; auto &y = P.s[t][s]; if (r <= 4) y.vel = (juce::uint8)(r == 1 ? 120 : r == 2 ? 88 : r == 3 ? 50 : 0); else if (r == 5) for (auto &z : P.s[t]) z = Step(); else if (r == 6) for (auto &l : P.lock[t]) for (float &f : l) f = std::numeric_limits<float>::quiet_NaN(); else { if (y.vel == 0) y.vel = 88; if (r >= 400) y.cond = (juce::uint8)(r - 400); else if (r > 300) y.rat = (juce::uint8)(r - 300); else y.prob = (juce::uint8)(r - 100); } }); repaint(); });
 }
 void Face::partMenu(int i)
 {
