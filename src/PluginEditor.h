@@ -30,6 +30,7 @@ public:
     void mouseDoubleClick(const juce::MouseEvent &) override; void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override; void mouseMove(const juce::MouseEvent &) override;
     bool keyPressed(const juce::KeyPress &) override;
     const std::vector<Zone> &zones() const { return zs; }
+    const std::vector<float> &wave(int t, int spot = -1);
     std::vector<juce::String> check();                      /* the self test: texts and controls that touch or leave the panel */
     swtd::Found under(juce::Point<int>) const;
     int view() const { return pr.uiView.load(); } void setView(int v);
@@ -50,7 +51,6 @@ private:
     float RY(int i) const { return 379.5f + (float)i * 43.9f; } float CX(int i) const { return 247.0f + (float)i * 85.13f + (float)(i / 4) * 16.0f; }
     void timerCallback() override; void stepMenu(int t, int s); void partMenu(int i); void laneMenu(); void kitMenu(); void patternMenu(); void lengthMenu(); void helpMenu(); void saveKit(); void doExport(int what); void nudge(int param, int dir);
     void setStep(int t, int s, int vel, bool first); void setLane(int s, float v, bool first); void setCell(int t, int bl, bool on, bool first); void message(const juce::String &m) { note = m; noteTill = juce::Time::getMillisecondCounter() + 4000; repaint(); }
-    const std::vector<float> &wave(int t, int spot = -1);
     DtProcessor &pr; juce::SharedResourcePointer<DtShared> sh; juce::Graphics *g = nullptr; std::vector<Zone> zs; std::vector<std::pair<juce::String, R>> marks; juce::Image back, still; juce::uint32 movedAt = 0; bool seen = false; juce::uint32 now() const { return fakeNow ? fakeNow : juce::jmax(1u, juce::Time::getMillisecondCounter()); }
     std::map<juce::String, juce::GlyphArrangement> glyphs;
     Zone drag; bool dragging = false, moved = false, painting = false, began = false; float dragV = 0; juce::Point<float> dragP; int dragVel = 0, paintTo = 0; int selPart = 0, songPage = 0; juce::uint32 lastSum = 0; juce::String note; juce::uint32 noteTill = 0; int hover = -1;

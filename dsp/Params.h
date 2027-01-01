@@ -39,6 +39,7 @@ struct Step { uint8_t vel = 0, prob = 100, rat = 1, cond = 0; };   /* vel 0: off
 enum Cond { C_NONE = 0, C_FIRST = 36, C_NFIRST, C_FILL, C_NFILL, C_PRE, C_NPRE, C_NEI, C_NNEI, NCOND };
 inline int condOf(int a, int b) { int n = 0; for (int k = 2; k < b; ++k) n += k; return n + a; }
 inline bool condRatio(int c, int &a, int &b) { if (c < 1 || c > 35) return false; for (b = 2; c > b; ++b) c -= b; a = c; return true; }
+struct KickBase { double fall, speed, length; }; const KickBase &kickBase(int engine);   /* the middle of FALL, SPEED, LENGTH: Hz, s, s */
 std::string condText(int c);                 /* "1:4", "1ST", "!PRE" */
 struct Pattern {
     int len = 16;

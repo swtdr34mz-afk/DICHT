@@ -35,16 +35,25 @@ const DP DR[7][4] = {
 }
 
 /* ------------------------------------------------------------------ KICK */
+/* the other three along the knob GIANT, as GI: fall s, body s, drive, sub, impact, room, knock, click */
+const float GX[3][4][8] = {
+    {{.018f, .070f, 3.6f, .04f, .20f, .03f, .40f, .24f}, {.021f, .085f, 5.0f, .10f, .32f, .07f, .52f, .28f}, {.024f, .100f, 6.6f, .18f, .46f, .12f, .64f, .32f}, {.029f, .118f, 9.0f, .28f, .62f, .22f, .74f, .36f}},
+    {{.026f, .095f, 4.5f, .10f, .15f, .05f, .18f, .10f}, {.029f, .115f, 6.5f, .20f, .28f, .11f, .22f, .12f}, {.032f, .135f, 9.0f, .32f, .42f, .18f, .26f, .14f}, {.038f, .160f, 13.0f, .42f, .60f, .30f, .30f, .16f}},
+    {{.046f, .125f, .9f, .05f, .05f, .12f, .05f, .03f}, {.053f, .155f, 1.15f, .15f, .09f, .22f, .07f, .035f}, {.060f, .190f, 1.45f, .25f, .14f, .32f, .09f, .04f}, {.070f, .240f, 2.0f, .36f, .22f, .46f, .11f, .05f}}};
 /* a knob with its sound's own value in the middle, off on the left, and on the right always enough to be heard */
+/* RUMBLE under each kick: as loud as under GIANT its echoes were heard as a second hit under the others */
+static const float RU[4] = {1, .42f, .75f, .62f};
+static const float KL[4] = {1, 1.12f, 1, 1};   /* as loud as GIANT */
 static inline float up(float base, float e, float top) { return e <= .5f ? base * 2.0f * e : mixf(base, std::max(top, 2.0f * base), 2.0f * e - 1.0f); }
 void KickV::start(const Common &c, const float *e, float v, float hz)
 {
     const float x = e[E1] * 3.0f; const int i = std::min(2, (int)x); const float u = x - (float)i;
-    float g[8]; for (int k = 0; k < 8; ++k) g[k] = mixf(GI[i][k], GI[i + 1][k], u);
+    kind = choice(e[ENGINE], 4); const auto &tb = kind == 0 ? GI : GX[kind - 1]; const KickBase &kb = kickBase(kind);
+    float g[8]; for (int k = 0; k < 8; ++k) g[k] = mixf(tb[i][k], tb[i + 1][k], u);
     auto two = [](float k, float o) { return std::pow(2.0f, (k - .5f) * o); };
     isr = c.isr; n = 0; on = true; vel = .35f + .65f * v; ph = 0; kPh = 0; f0 = hz;
     /* TUNE moves the whole kick, not only its tail: a tail of 27 to 55 Hz alone is not heard as a change. C1 = 1 */
-    const float rt = hz / 32.703f; kR = rt; A = 200.0f * rt * two(e[E3], 2.0f); eA = 1; kA = dec(g[0] * two(e[E4], 2.4f), isr);
+    const float rt = hz / 32.703f; kR = rt; A = (float)kb.fall * rt * two(e[E3], 2.0f); eA = 1; kA = dec(g[0] * two(e[E4], 2.4f), isr);
     const float dc = g[1] * two(e[E5], 2.2f); env = 1; kE = dec(dc, isr);
     dr = g[2] * two(e[E6], 2.6f); warm = .2f * e[E7]; even = .70f * std::max(0.0f, 2.0f * e[E7] - 1.0f);
     sub = up(g[3], e[F7], 1.0f); sEnv = 1; nSub = (int)(.16f * dc / .15f * c.sr); kS = dec(.13f * dc / .15f, isr); dS = .05f * c.sr;
@@ -55,28 +64,38 @@ void KickV::start(const Common &c, const float *e, float v, float hz)
     edge = 1.3f * two(e[F4], 2.0f); outG = 1.0f / std::tanh(edge * 1.35f);
     nEnd = (int)(.455f * std::max(.75f, dc / .15f) * c.sr); nFade = nEnd / 6;
     gI = gOf(210 * rt, isr); gI2 = gOf(45 * rt, isr); gC1 = gOf(500, isr); gC2 = gOf(2600, isr); gT = gOf(2200.0f + 9000.0f * e[F4], isr);
+    /* in denser sounds the same right half of a knob would drown: more of it */
+    if (kind == 1) { xC *= 2.4f; xI *= 1.3f; even *= 1.35f; sub = up(g[3], e[F7], 1.9f); }
+    if (kind == 2) { xC *= 3.2f; xI *= 2.6f; xK *= 1.7f; even *= 1.9f; sub = up(g[3], e[F7], 2.6f); }
+    nUp = (int)((kind == 3 ? .0030f : .0006f) / isr) + 1; zA = zE = rust = tube = grit = 0; lvl = 1;
+    if (kind == 1) { zA = 450.0f * rt * two(e[E3], 1.6f); zE = 1; kZ = dec(.0045f * two(e[E4], 1.2f), isr); lvl = KL[1]; }
+    if (kind == 2) { rust = .80f; rDr = 7.0f * two(e[E6], 3.0f); rEnv = 1; kRE = dec(dc * .9f, isr); gR1 = gOf(330 * rt, isr); gR2 = gOf(2400.0f * two(e[F4], 1.6f), isr); gGr = gOf(900, isr); r1.clear(); r2.clear(); ra.clear(); lvl = KL[2]; }
+    if (kind == 3) { tube = .28f + .12f * e[E1]; tF = 172.0f * rt; tPh = 0; tE = 1; kTu = dec(.060f * two(e[E5], 1.4f), isr); lvl = KL[3]; }
     i1.clear(); i2.clear(); c1.clear(); c2.clear(); tone.clear(); aa.clear(); rng.s = 0x1234567u;
 }
 float KickV::tick(float &rm)
 {
     if (!on) return 0;
     const float t = (float)n * isr;
-    const float s = fsin(ph); ph += (f0 + A * eA) * isr; if (ph > 1) ph -= 1; eA *= kA;
+    const float s = fsin(ph); ph += (f0 + A * eA + zA * zE) * isr; if (zE > 1e-5f) zE *= kZ; if (ph > 1) ph -= 1; eA *= kA;
     float y = aa.run(dr * (s * env + warm * env * env * env * s * s)); ex = even > 0 ? even * env * fsin(2.0f * ph) : 0.0f; env *= kE;
     if (n > nSub) sEnv *= kS;
     y += s * std::min((float)n / dS, 1.0f) * sEnv * sub;
     const float w = rng.bi() * gNoise;
+    if (rust > 0) { grit += (w - grit) * gGr; const float q = ra.run(1.6f * std::sin(rDr * (s + .22f * std::min(1.0f, t / .006f)) * rEnv) + grit * 2.2f * rEnv * s); r1.run(q, gR1, 1.2f); r2.run(r1.hp + .5f * r1.bp, gR2, 1.41f); y *= .85f; ex += r2.lp * rust; rEnv *= kRE; }
+    if (tE > 1e-4f && tube > 0) { ex += fsin(tPh) * tE * tube; tPh += tF * (1.0f + .25f * eA) * isr; if (tPh > 1) tPh -= 1; tE *= kTu; }
     if (iEnv > 1e-4f) { i1.run(w * 12.0f, gI, 1.0f); i2.run(i1.lp, gI2, 1.41f); const float z = std::tanh(i2.hp * iEnv); y += z * imp; ex += z * xI; iEnv *= kI; }
     if (kEnv > 1e-4f) { const float z = fsin(kPh) * kEnv; y += z * knock; ex += z * xK; kPh += (120.0f + 330.0f * kP) * kR * isr; kP *= kkP; kEnv *= kkE; }
     if (cEnv > 1e-4f) { c1.run(w * cEnv * 1.6f, gC1, 1.41f); c2.run(c1.hp, gC2, 1.41f); y += c2.lp * click * 1.6f; ex += (c2.lp + 1.4f * c2.bp) * xC * 1.6f; cEnv *= kC; }
-    float rp = ramp01(n, (int)(.0006f / isr) + 1);
+    float rp = ramp01(n, nUp);
     if (n > nEnd - nFade) rp *= 1.0f - ramp01(n - (nEnd - nFade), nFade);
     y *= rp; ex *= rp;
     tone.run(y, gT, 1.41f); y = tone.lp;
     if (++n >= nEnd) on = false;
     (void)t;
-    y *= vel; rm += y * room;
-    return std::tanh(edge * y) * outG + ex * vel;
+    y *= vel; rm += y * room * lvl;
+    const float o = std::tanh(edge * y) * outG + ex * vel;
+    return kind == 2 ? 1.5f * std::tanh(o * .85f) : kind == 1 ? 2.4f * std::tanh(o * lvl / 2.4f) : o * lvl;
 }
 
 /* ------------------------------------------------------------------ FM */
@@ -382,7 +401,7 @@ void Engine::render(float *L, float *R, float *const *outs, int n)
         }
         /* RUMBLE: the kick again two and three sixteenths later, through a dark hall, pressed, breathing against the kick */
         {
-            const float ru = par[tp(KICK, F8)]; rDrive += (ru - rDrive) * ka * .2f;
+            const float ru = par[tp(KICK, F8)] * RU[choice(par[tp(KICK, ENGINE)], 4)]; rDrive += (ru - rDrive) * ka * .2f;
             kd[(size_t)kw] = kickOut; const int kn = (int)kd.size(); auto tap = [&](float s) { int k = kw - (int)std::min(s * stepS, (float)kn - 2.0f); if (k < 0) k += kn; return kd[(size_t)k]; };
             const float in = kickOut * .8f + tap(2) * .4f + tap(3) * .8f; if (++kw >= kn) kw = 0;
             float a = 0, b = 0; rhall.run(in, 1.5f, 160.0f, a, b, .7f, .004f);

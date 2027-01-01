@@ -110,7 +110,7 @@ std::optional<juce::String> DtProcessor::getNameForMidiNoteNumber(int note, int)
 }
 
 /* ---- parameters */
-juce::String DtProcessor::textFor(int p, float v) const { float q[NP] = {}; q[gp(KEY)] = value(gp(KEY)); return text(p, v, q); }
+juce::String DtProcessor::textFor(int p, float v) const { float q[NP] = {}; q[gp(KEY)] = value(gp(KEY)); q[tp(KICK, ENGINE)] = value(tp(KICK, ENGINE)); return text(p, v, q); }
 void DtProcessor::setValue(int p, float v) { auto *x = param(p); if (x == nullptr) return; swtd::gestureBegin(x); x->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, v)); swtd::gestureEnd(x); ++changes; }
 void DtProcessor::setTempo(float b) { setValue(gp(TEMPO), bpmTo(juce::jlimit(60.0f, 200.0f, b))); ownTempo = true; }
 void DtProcessor::tap()

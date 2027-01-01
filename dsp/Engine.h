@@ -40,6 +40,8 @@ struct KickV {
     void start(const Common &c, const float *e, float vel, float kickHz);
     float tick(float &room);
     bool on = false; float vel = 1; int n = 0, nEnd = 0, nFade = 0;
+    /* beside GIANT: CONCRETE falls a second time, very fast (zap); RUST has a second, torn body in the mids; HOLLOW a tube that rings */
+    int kind = 0, nUp = 1; float zA = 0, zE = 0, kZ = 0, rust = 0, rDr = 0, gR1 = 0, gR2 = 0, rEnv = 0, kRE = 0, tube = 0, tPh = 0, tF = 0, tE = 0, kTu = 0, lvl = 1, grit = 0, gGr = 0; Svf r1, r2; TanhAA ra;
     float ph = 0, f0 = 33, kR = 1, even = 0, xI = 0, xK = 0, xC = 0, ex = 0, A = 200, kA = 0, eA = 1, env = 1, kE = 0, dr = 5, warm = .1f, sub = 0, kS = 0, sEnv = 1, sRamp = 0, dS = 0, imp = 0, iEnv = 1, kI = 0, knock = 0, kPh = 0, kP = 1, kkP = 0, kEnv = 1, kkE = 0, click = 0, cEnv = 1, kC = 0, room = 0, edge = 1, isr = 0, gNoise = 1, outG = 1;
     int nSub = 0; Svf i1, i2, c1, c2, tone; float gI = 0, gI2 = 0, gC1 = 0, gC2 = 0, gT = 0; Rng rng; TanhAA aa;
 };
