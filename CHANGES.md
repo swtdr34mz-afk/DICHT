@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Closing the plugin window while a menu is open no longer risks a crash <!-- no-announce -->
 
 ## 1.7
 - Three more kicks beside GIANT, all on the same knobs: CONCRETE, short and dry with a hard punch. RUST, torn and industrial, heard on small speakers too. HOLLOW, soft, round and long. The arrows below KICK switch them. Older projects keep GIANT and sound as before
