@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.8
 - Closing the plugin window while a menu is open no longer risks a crash <!-- no-announce -->
 
 ## 1.7
